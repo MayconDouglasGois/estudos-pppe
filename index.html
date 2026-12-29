@@ -46,6 +46,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const SUPABASE_URL='https://mtyszaonlcmwhhqktboe.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_9oe0_Asj9JRpjGGNoZvWUA_9K9Ulw-C';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let sb=null, D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}}, tab='hoje', openDisc=null, unlinked=null, q={disc:'',num:'',a:0,e:0};
@@ -69,7 +70,7 @@ function natural(a,b){const n=s=>{const m=String(s).match(/aula[ _-]*(\d+)/i)||S
 function fmtNome(p){return decodeURIComponent((p.nome||p.caminho.split('/').pop()).replace(/\.pdf$/i,'').replace(/_/g,' '))}
 
 async function boot(){
- const key=localStorage.getItem('sb_publishable');
+ const key=localStorage.getItem('sb_publishable')||SUPABASE_PUBLISHABLE_KEY;
  if(!key)return configScreen();
  sb=supabase.createClient(SUPABASE_URL,key);
  const{data}=await sb.auth.getSession();
