@@ -304,7 +304,7 @@ async function cadRevisar(i,acertou){const list=getCaderno();const q=list[i];if(
 function vLeitura(){const lidos=D.leitura.filter(l=>l.lido).length;
  $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">Plano de leitura</b><span>${lidos}/${D.leitura.length} lidos</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${D.leitura.length?lidos/D.leitura.length*100:0}%"></i></div>
- ${D.config.leitura_pdf?'':'<p class="muted">Envie o PDF da lei seca uma vez; ele fica no seu Supabase e cada dia abre na página certa, marcando lido ao abrir.</p><input type="file" accept="application/pdf" onchange="uploadLeitura(this)">'}
+ ${(D.config.leitura_pdf_ciclo1||D.config.leitura_pdf_ciclo2||D.config.leitura_pdf)?'':'<p class="muted">Envie o PDF da lei seca uma vez; ele fica no seu Supabase e cada dia abre na página certa, marcando lido ao abrir.</p><input type="file" accept="application/pdf" onchange="uploadLeitura(this)">'}
  </div>${D.leitura.map(l=>`<div class="card"><div class="row"><span class="chip ${l.lido?'concluido':''}">${l.lido?'lido':'pendente'}</span>
  <b class="grow">${esc(l.dia)} — ${esc(l.leitura)}</b></div>
  <div class="row" style="margin-top:8px"><button class="blue" onclick="abrirLeitura(${l.id})">Abrir na pág. ${esc(l.pagina)}</button>
@@ -314,9 +314,11 @@ async function uploadLeitura(inp){const f=inp.files[0];if(!f)return;const path='
  if(error)return alert(error.message);await sb.from('config').upsert({chave:'leitura_pdf',valor:path});D.config.leitura_pdf=path;render();alert('PDF de leitura enviado!')}
 async function marcarLeitura(id,lido){const{error}=await sb.from('leitura_dias').update({lido,lido_em:lido?new Date().toISOString().slice(0,10):null}).eq('id',id);
  if(error)return alert(error.message);Object.assign(D.leitura.find(l=>l.id===id),{lido});render()}
-async function abrirLeitura(id){const l=D.leitura.find(x=>x.id===id);
- if(!D.config.leitura_pdf)return alert('Envie o PDF da lei seca primeiro (topo da tela Leitura).');
- await marcarLeitura(id,true);openPdf(D.config.leitura_pdf,l.dia+' — '+l.leitura,null,l.pagina||1)}
+function leituraPdfDe(l){const ciclo2=/^\s*ciclo\s*2\b/i.test(String(l&&l.dia||''));
+ return (ciclo2?D.config.leitura_pdf_ciclo2:D.config.leitura_pdf_ciclo1)||D.config.leitura_pdf}
+async function abrirLeitura(id){const l=D.leitura.find(x=>x.id===id);const pdf=leituraPdfDe(l);
+ if(!pdf)return alert('Envie o PDF da lei seca primeiro (topo da tela Leitura).');
+ await marcarLeitura(id,true);openPdf(pdf,l.dia+' — '+l.leitura,null,l.pagina||1)}
 /* leitor */
 let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false;
 async function openPdf(caminho,titulo,topicId,page=1){
