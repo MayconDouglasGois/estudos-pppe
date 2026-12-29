@@ -31,7 +31,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #reader{position:fixed;inset:0;background:#050d1d;z-index:50;display:none;flex-direction:column}
 #reader.open{display:flex}#reader .top{padding:10px;display:flex;gap:8px;align-items:center;background:var(--navy)}
 #reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
-.err{color:#ff9c9c}.ok{color:#5eeaa0}.hide{display:none}
+.err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}
 </style></head><body>
 <header><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></header>
 <main id="app"><div class="card">Carregando…</div></main>
@@ -105,18 +105,74 @@ function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
 function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
 function goDisc(d){openDisc=d;goTab('edital');setTimeout(()=>{const el=document.getElementById('d-'+d);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50)}
-function vHoje(){const par=+D.config.ciclo_par||1,[a,b]=PARES[(par-1)%6];const pr=progresso(D.top);
+const DIAS_SEMANA=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+function cronogramaPadrao(){return{modo:'ciclo',ciclo:{dias:PARES.map(x=>[...x]),atual:+D.config.ciclo_par||1,fixos:{}},semana:{0:[],1:[],2:[],3:[],4:[],5:[],6:[]}}}
+function getCronograma(){try{const c=JSON.parse(D.config.cronograma||'null');if(c&&c.ciclo&&c.semana)return c}catch(e){}return cronogramaPadrao()}
+async function saveCronograma(c){const v=JSON.stringify(c);const{error}=await sb.from('config').upsert({chave:'cronograma',valor:v});
+ if(error)return alert(error.message);D.config.cronograma=v;return true}
+function matBtn(d){const ts=topicosDe(d);
+ if(!ts.length)return`<div class="materia" style="padding:11px 14px;border-radius:12px">${esc(d)}<small>matéria livre</small></div>`;
+ const p=progresso(ts);return`<button class="materia" onclick="goDisc(decodeURIComponent('${encodeURIComponent(d)}'))">${esc(d)}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>`}
+function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progresso(D.top);
  const prox=D.leitura.find(l=>!l.lido);const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
- const mat=d=>{const ts=topicosDe(d),p=progresso(ts);return`<button class="materia" onclick="goDisc('${esc(d).replace(/'/g,"\\'")}')">${esc(d)}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>`};
- $('#app').innerHTML=`<div class="card"><div class="muted">Ciclo · par ${par} de 6 · 1h30 por matéria</div>
- ${mat(a)}<div style="color:var(--orange);font-weight:800;text-align:center">+</div>${mat(b)}
- <button class="primary" onclick="avancar(${par})">Estudei os dois, avançar</button></div>
+ let bloco='';
+ if(cron.modo==='semana'){const mats=(cron.semana[hoje]||[]).filter(Boolean);
+  bloco=`<div class="card"><div class="muted">Semana fixa · ${DIAS_SEMANA[hoje]}</div>
+  ${mats.length?mats.map(matBtn).join(''):'<p class="muted">Nenhuma matéria neste dia. Toque em Editar cronograma pra montar sua semana.</p>'}</div>`;
+ }else{const dias=cron.ciclo.dias.length?cron.ciclo.dias:[[]];const atual=Math.min(Math.max(1,cron.ciclo.atual||1),dias.length);
+  const fixos=((cron.ciclo.fixos||{})[hoje]||[]).filter(Boolean);
+  if(fixos.length){bloco=`<div class="card"><div class="muted">${DIAS_SEMANA[hoje]} · dia fixo (fora do ciclo)</div>
+   ${fixos.map(matBtn).join('')}<p class="muted">O ciclo está pausado hoje e continua no dia ${atual} de ${dias.length}: ${dias[atual-1].filter(Boolean).map(esc).join(' + ')||'—'}</p></div>`;
+  }else{const mats=dias[atual-1].filter(Boolean);
+   bloco=`<div class="card"><div class="muted">Ciclo · dia ${atual} de ${dias.length}</div>
+   ${mats.length?mats.map(matBtn).join('<div style="color:var(--orange);font-weight:800;text-align:center">+</div>'):'<p class="muted">Nenhuma matéria neste dia do ciclo.</p>'}
+   <button class="primary" onclick="avancarCiclo()">Estudei, avançar</button></div>`}}
+ $('#app').innerHTML=`<div class="row" style="margin:4px 0"><b class="grow">Cronograma</b><button class="blue small" onclick="abrirEditor()">✏️ Editar cronograma</button></div>
+ ${bloco}
  <button class="card disc" onclick="goTab('edital')"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span><span>›</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
  ${prox?`<button class="card disc" onclick="goTab('leitura')"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
  <span class="muted">Toque pra abrir a leitura ›</span></button>`:''}
  ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
-async function avancar(par){const n=par%6+1;await sb.from('config').upsert({chave:'ciclo_par',valor:String(n)});D.config.ciclo_par=String(n);render()}
+async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
+ c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
+/* editor de cronograma */
+let E=null;
+function abrirEditor(){E=JSON.parse(JSON.stringify(getCronograma()));
+ if(!E.ciclo.fixos)E.ciclo.fixos={};renderEditor();$('#sheet').classList.add('open')}
+function listaEditor(path,items){return items.map((m,i)=>`<div class="edrow"><input list="discs" value="${esc(m)}" placeholder="Matéria do edital ou texto livre"
+ onchange="E${path}[${i}]=this.value"><button class="small" onclick="E${path}.splice(${i},1);renderEditor()">✕</button></div>`).join('')
+ +`<button class="small blue" onclick="E${path}.push('');renderEditor()">+ matéria</button>`}
+function renderEditor(){const discs=[...new Set(D.top.map(t=>t.disciplina))];
+ let corpo='';
+ if(E.modo==='ciclo'){
+  corpo=`<p class="muted">Monte os dias do ciclo com quantas matérias quiser. Ele só avança quando você confirmar que estudou.</p>
+  <div class="row"><span class="grow">Dias no ciclo: <b>${E.ciclo.dias.length}</b></span>
+  <button class="small" onclick="if(E.ciclo.dias.length>1){E.ciclo.dias.pop();E.ciclo.atual=Math.min(E.ciclo.atual,E.ciclo.dias.length);renderEditor()}">− dia</button>
+  <button class="small blue" onclick="E.ciclo.dias.push([]);renderEditor()">+ dia</button></div>
+  ${E.ciclo.dias.map((dia,i)=>`<div class="card"><div class="row"><b class="grow">Dia ${i+1}${E.ciclo.atual===i+1?' · atual':''}</b>
+   ${E.ciclo.atual!==i+1?`<button class="small" onclick="E.ciclo.atual=${i+1};renderEditor()">começar aqui</button>`:''}</div>
+   ${listaEditor(`.ciclo.dias[${i}]`,dia)}</div>`).join('')}
+  <h3>Dias fixos fora do ciclo</h3><p class="muted">Ex.: domingo só redação. Nesse dia o ciclo pausa e não avança.</p>
+  ${DIAS_SEMANA.map((nome,d)=>{E.ciclo.fixos[d]=E.ciclo.fixos[d]||[];
+   return`<div class="card"><b>${nome}</b>${listaEditor(`.ciclo.fixos[${d}]`,E.ciclo.fixos[d])}</div>`}).join('')}`;
+ }else{
+  corpo=`<p class="muted">Semana fechada: as matérias de cada dia da semana, várias por dia se quiser.</p>
+  ${DIAS_SEMANA.map((nome,d)=>{E.semana[d]=E.semana[d]||[];
+   return`<div class="card"><b>${nome}${new Date().getDay()===d?' · hoje':''}</b>${listaEditor(`.semana[${d}]`,E.semana[d])}</div>`}).join('')}`;
+ }
+ $('#sheetbody').innerHTML=`<div class="row"><h3 class="grow">Editar cronograma</h3><button onclick="closeSheet()">✕</button></div>
+ <datalist id="discs">${discs.map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+ <div class="seg"><button class="${E.modo==='ciclo'?'on':''}" onclick="E.modo='ciclo';renderEditor()">Ciclo de estudos</button>
+ <button class="${E.modo==='semana'?'on':''}" onclick="E.modo='semana';renderEditor()">Semana fixa</button></div>
+ ${corpo}
+ <button class="primary" style="width:100%;margin-top:12px" onclick="salvarEditor()">Salvar cronograma</button>
+ <button style="width:100%;margin-top:8px" onclick="closeSheet()">Cancelar</button>`}
+async function salvarEditor(){const limpa=a=>(a||[]).map(x=>String(x).trim()).filter(Boolean);
+ E.ciclo.dias=E.ciclo.dias.map(limpa);if(!E.ciclo.dias.length)E.ciclo.dias=[[]];
+ E.ciclo.atual=Math.min(Math.max(1,E.ciclo.atual||1),E.ciclo.dias.length);
+ for(let d=0;d<7;d++){E.ciclo.fixos[d]=limpa(E.ciclo.fixos[d]);E.semana[d]=limpa(E.semana[d])}
+ if(await saveCronograma(E)){closeSheet();render();alert('Cronograma salvo!')}}
 async function setStatus(id,status){const t=D.top.find(x=>x.id===id);const patch={status};if(status==='concluido')patch.teoria_data=new Date().toISOString().slice(0,10);
  const{error}=await sb.from('topicos').update(patch).eq('id',id);if(error)return alert(error.message);Object.assign(t,patch);render();if($('#sheet').classList.contains('open'))openTopic(id)}
 function vEdital(){const discs=D.disc.length?D.disc.map(d=>d.nome):[...new Set(D.top.map(t=>t.disciplina))];
