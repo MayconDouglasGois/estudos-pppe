@@ -22,7 +22,7 @@ nav button.on{color:var(--orange);font-weight:800}
 .chip.estudando{background:#123a63;color:#7cc4ff}.chip.concluido{background:#123d2a;color:#5eeaa0}.chip.sem{background:#4a2a08;color:#ffb26b}
 .bar{height:8px;background:#0d2244;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--muted);font-size:13px}
-.topic{width:100%;text-align:left;display:block;margin:7px 0}.pdf{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}
+.topic{width:100%;text-align:left;display:block;margin:7px 0}.click{cursor:pointer}.materia{width:100%;text-align:left;display:block;background:#10264a;margin:7px 0;font-size:20px;font-weight:800}.materia small{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-top:3px}.pdf{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}
 .pdf b{color:#ffb26b}.disc{width:100%;text-align:left;margin:8px 0}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none}.sheet.open{display:block}
 .sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#10264a;border-radius:22px 22px 0 0;padding:18px;max-width:860px;margin:auto}
@@ -103,16 +103,19 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset
 function render(){({hoje:vHoje,edital:vEdital,questoes:vQuestoes,leitura:vLeitura})[tab]()}
 function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
+function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
+function goDisc(d){openDisc=d;goTab('edital');setTimeout(()=>{const el=document.getElementById('d-'+d);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 function vHoje(){const par=+D.config.ciclo_par||1,[a,b]=PARES[(par-1)%6];const pr=progresso(D.top);
  const prox=D.leitura.find(l=>!l.lido);const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
+ const mat=d=>{const ts=topicosDe(d),p=progresso(ts);return`<button class="materia" onclick="goDisc('${esc(d).replace(/'/g,"\\'")}')">${esc(d)}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>`};
  $('#app').innerHTML=`<div class="card"><div class="muted">Ciclo · par ${par} de 6 · 1h30 por matéria</div>
- <h2>${esc(a)}<br><span style="color:var(--orange)">+</span> ${esc(b)}</h2>
+ ${mat(a)}<div style="color:var(--orange);font-weight:800;text-align:center">+</div>${mat(b)}
  <button class="primary" onclick="avancar(${par})">Estudei os dois, avançar</button></div>
- <div class="card"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span></div>
- <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></div>
- ${prox?`<div class="card"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
- <button class="blue" onclick="tab='leitura';render()">Abrir leitura</button></div>`:''}
- ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><span class="grow">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)}</span><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
+ <button class="card disc" onclick="goTab('edital')"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span><span>›</span></div>
+ <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
+ ${prox?`<button class="card disc" onclick="goTab('leitura')"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
+ <span class="muted">Toque pra abrir a leitura ›</span></button>`:''}
+ ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
 async function avancar(par){const n=par%6+1;await sb.from('config').upsert({chave:'ciclo_par',valor:String(n)});D.config.ciclo_par=String(n);render()}
 async function setStatus(id,status){const t=D.top.find(x=>x.id===id);const patch={status};if(status==='concluido')patch.teoria_data=new Date().toISOString().slice(0,10);
  const{error}=await sb.from('topicos').update(patch).eq('id',id);if(error)return alert(error.message);Object.assign(t,patch);render();if($('#sheet').classList.contains('open'))openTopic(id)}
