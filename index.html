@@ -117,7 +117,7 @@ function matBtn(d){const ts=topicosDe(d);
  if(!ts.length)return`<div class="materia" style="padding:11px 14px;border-radius:12px">${esc(d)}<small>matéria livre</small></div>`;
  const p=progresso(ts);return`<button class="materia" onclick="goDisc(decodeURIComponent('${encodeURIComponent(d)}'))">${esc(d)}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>`}
 function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progresso(D.top);
- const prox=D.leitura.find(l=>!l.lido);const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
+ const lp=getLeituraProgresso();const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
  let bloco='';
  if(cron.modo==='semana'){const mats=(cron.semana[hoje]||[]).filter(Boolean);
   bloco=`<div class="card"><div class="muted">Semana fixa · ${DIAS_SEMANA[hoje]}</div>
@@ -134,8 +134,8 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  ${bloco}
  <button class="card disc" onclick="goTab('edital')"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span><span>›</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
- ${prox?`<button class="card disc" onclick="goTab('leitura')"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
- <span class="muted">Toque pra abrir a leitura ›</span></button>`:''}
+ <button class="card disc" onclick="abrirCiclo(${lp.ciclo_atual})"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
+ <span class="muted">Meta diária: ${lp.hoje.paginas}/10 páginas hoje${lp.hoje.paginas>=10?' · meta batida ✓':' · faltam '+(10-lp.hoje.paginas)} — toque pra continuar ›</span></button>
  ${cadernoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
@@ -301,27 +301,56 @@ async function cadRevisar(i,acertou){const list=getCaderno();const q=list[i];if(
  if(await saveCaderno(list)){const id=cadId(q,i);delete cadShow[id];delete cadSel[id];render();
   alert(acertou?`Boa! Próxima revisão em ${dias} dia${dias>1?'s':''} (${proxStr.split('-').reverse().join('/')}).`
    :`Sem problema — ela volta amanhã pra você tentar de novo.`)}}
-function vLeitura(){const lidos=D.leitura.filter(l=>l.lido).length;
- $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">Plano de leitura</b><span>${lidos}/${D.leitura.length} lidos</span></div>
- <div class="bar" style="margin-top:8px"><i style="width:${D.leitura.length?lidos/D.leitura.length*100:0}%"></i></div>
- ${(D.config.leitura_pdf_ciclo1||D.config.leitura_pdf_ciclo2||D.config.leitura_pdf)?'':'<p class="muted">Envie o PDF da lei seca uma vez; ele fica no seu Supabase e cada dia abre na página certa, marcando lido ao abrir.</p><input type="file" accept="application/pdf" onchange="uploadLeitura(this)">'}
- </div>${D.leitura.map(l=>`<div class="card"><div class="row"><span class="chip ${l.lido?'concluido':''}">${l.lido?'lido':'pendente'}</span>
- <b class="grow">${esc(l.dia)} — ${esc(l.leitura)}</b></div>
- <div class="row" style="margin-top:8px"><button class="blue" onclick="abrirLeitura(${l.id})">Abrir na pág. ${esc(l.pagina)}</button>
- ${l.lido?`<button onclick="marcarLeitura(${l.id},false)">Desmarcar</button>`:''}</div></div>`).join('')}`}
-async function uploadLeitura(inp){const f=inp.files[0];if(!f)return;const path='leitura/lei-seca.pdf';
- const{error}=await sb.storage.from('material').upload(path,f,{upsert:true,contentType:'application/pdf'});
- if(error)return alert(error.message);await sb.from('config').upsert({chave:'leitura_pdf',valor:path});D.config.leitura_pdf=path;render();alert('PDF de leitura enviado!')}
-async function marcarLeitura(id,lido){const{error}=await sb.from('leitura_dias').update({lido,lido_em:lido?new Date().toISOString().slice(0,10):null}).eq('id',id);
- if(error)return alert(error.message);Object.assign(D.leitura.find(l=>l.id===id),{lido});render()}
-function leituraPdfDe(l){const ciclo2=/^\s*ciclo\s*2\b/i.test(String(l&&l.dia||''));
- return (ciclo2?D.config.leitura_pdf_ciclo2:D.config.leitura_pdf_ciclo1)||D.config.leitura_pdf}
-async function abrirLeitura(id){const l=D.leitura.find(x=>x.id===id);const pdf=leituraPdfDe(l);
- if(!pdf)return alert('Envie o PDF da lei seca primeiro (topo da tela Leitura).');
- await marcarLeitura(id,true);openPdf(pdf,l.dia+' — '+l.leitura,null,l.pagina||1)}
+/* leitura v2: ciclos + progresso por página (config.leitura_progresso) */
+const LEITURA_TOTAIS={1:365,2:217};
+function hojeStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function paginaInicialCiclo(c){const dias=D.leitura.filter(l=>new RegExp('^\\s*ciclo\\s*'+c+'\\b','i').test(l.dia||''));
+ const prox=dias.find(l=>!l.lido);return prox?+prox.pagina||8:(dias.length?+dias[dias.length-1].pagina||8:8)}
+function getLeituraProgresso(){let raw={};try{raw=JSON.parse(D.config.leitura_progresso||'{}')||{}}catch(e){}
+ const ciclosRaw=raw.ciclos||raw.paginas||{};
+ const ciclos={};[1,2].forEach(c=>{const r=ciclosRaw[c]||ciclosRaw['ciclo'+c]||{};
+  const pag=+(typeof r==='object'?(r.pagina??r.pag??r.atual):r)||+raw['ciclo'+c+'_pagina']||paginaInicialCiclo(c);
+  ciclos[c]={pagina:Math.max(1,pag),total:+(typeof r==='object'?(r.total||r.total_paginas):0)||LEITURA_TOTAIS[c]}});
+ let hoje=raw.hoje&&typeof raw.hoje==='object'?raw.hoje:{};
+ if(hoje.data!==hojeStr())hoje={data:hojeStr(),paginas:0};
+ return{raw,ciclo_atual:+raw.ciclo_atual===2?2:1,ciclos,hoje:{data:hoje.data,paginas:+hoje.paginas||0},meta_diaria:10}}
+async function saveLeituraProgresso(lp){const obj={...(lp.raw||{}),ciclo_atual:lp.ciclo_atual,meta_diaria:10,
+ ciclos:{'1':{pagina:lp.ciclos[1].pagina,total:lp.ciclos[1].total},'2':{pagina:lp.ciclos[2].pagina,total:lp.ciclos[2].total}},
+ hoje:lp.hoje,atualizado_em:new Date().toISOString()};
+ const v=JSON.stringify(obj);D.config.leitura_progresso=v;
+ const{error}=await sb.from('config').upsert({chave:'leitura_progresso',valor:v});
+ if(error)console.warn('leitura_progresso',error.message)}
+let leituraCicloSel=null;
+function vLeitura(){const lp=getLeituraProgresso();if(!leituraCicloSel)leituraCicloSel=lp.ciclo_atual;
+ const faltam=Math.max(0,10-lp.hoje.paginas),pct=Math.min(100,lp.hoje.paginas*10);
+ const c=leituraCicloSel,prog=lp.ciclos[c],pctCiclo=Math.min(100,Math.round(prog.pagina/prog.total*100));
+ const temPdf=D.config['leitura_pdf_ciclo'+c]||D.config.leitura_pdf;
+ $('#app').innerHTML=`<div class="card"><b>📌 Meta diária: 10 páginas</b>
+ <div class="row" style="margin-top:6px"><span class="grow muted">${lp.hoje.paginas}/10 páginas lidas hoje${faltam?' · faltam '+faltam:' · meta batida ✓'}</span><b>${pct}%</b></div>
+ <div class="bar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
+ <div class="seg"><button class="${c===1?'on':''}" onclick="leituraCicloSel=1;render()">Ciclo 1</button>
+ <button class="${c===2?'on':''}" onclick="leituraCicloSel=2;render()">Ciclo 2</button></div>
+ <div class="card"><div class="row"><b class="grow">Plano de leitura · Ciclo ${c}</b><span>${pctCiclo}%</span></div>
+ <p class="muted">Você parou na <b>página ${prog.pagina}</b> de ${prog.total}. Ao voltar, o PDF abre exatamente aí.</p>
+ <div class="bar"><i style="width:${pctCiclo}%"></i></div>
+ ${temPdf?`<button class="primary" style="width:100%;margin-top:12px" onclick="abrirCiclo(${c})">Continuar na página ${prog.pagina} ›</button>`
+ :'<p class="muted">PDF deste ciclo ainda não está no seu Supabase.</p>'}
+ <p class="muted">O outro ciclo também guarda a página dele: Ciclo ${c===1?2:1} parado na página ${lp.ciclos[c===1?2:1].pagina}.</p></div>`}
+async function abrirCiclo(c){const lp=getLeituraProgresso();lp.ciclo_atual=c;leituraCicloSel=c;
+ const pdf=D.config['leitura_pdf_ciclo'+c]||D.config.leitura_pdf;
+ if(!pdf)return alert('PDF do Ciclo '+c+' ainda não está no Supabase.');
+ await saveLeituraProgresso(lp);openPdf(pdf,'Plano de leitura · Ciclo '+c,null,lp.ciclos[c].pagina,c)}
+async function registrarPaginaLeitura(c,pagina,total,avancou){const lp=getLeituraProgresso();lp.ciclo_atual=c;
+ lp.ciclos[c].pagina=pagina;if(total)lp.ciclos[c].total=total;
+ if(avancou)lp.hoje.paginas+=1;
+ await saveLeituraProgresso(lp);
+ const passados=D.leitura.filter(l=>new RegExp('^\\s*ciclo\\s*'+c+'\\b','i').test(l.dia||'')&&!l.lido&&+l.pagina<pagina);
+ if(passados.length){const ids=passados.map(l=>l.id);
+  const{error}=await sb.from('leitura_dias').update({lido:true,lido_em:hojeStr()}).in('id',ids);
+  if(!error)passados.forEach(l=>l.lido=true)}}
 /* leitor */
-let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false;
-async function openPdf(caminho,titulo,topicId,page=1){
+let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false,readerCiclo=null;
+async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
  $('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';$('#rcanvas').width=0;
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
@@ -329,7 +358,7 @@ async function openPdf(caminho,titulo,topicId,page=1){
   while(true){try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw}).promise;break}
    catch(e){if(e.name==='PasswordException'){pw=prompt('Senha do curso (fica salva só neste aparelho):')||'';if(!pw)throw e;localStorage.setItem('curso_senha',pw)}
    else throw e}}
-  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage();
+  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
  }catch(e){$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
 async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
  try{const page=await pdfDoc.getPage(pdfPage);const vp0=page.getViewport({scale:1});
@@ -338,9 +367,9 @@ async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
   $('#rpinfo').textContent=pdfPage+'/'+pdfTotal;$('#reader .page').scrollTop=0;
  }finally{rendering=false}}
-$('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage()}};
-$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage()}};
-$('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null};
+$('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
+$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
+$('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null;if(readerCiclo){readerCiclo=null;render()}};
 boot();
 </script>
 <script>
