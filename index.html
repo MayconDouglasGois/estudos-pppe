@@ -169,8 +169,7 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  $('#sheetbody').innerHTML=`<div class="row"><span class="chip ${esc(t.status)}">${esc(t.status)}</span><span class="grow"></span><button onclick="closeSheet()">✕</button></div>
  <h2>${esc(t.numero)} — ${esc(t.item)}</h2><div class="muted">${esc(t.disciplina)}</div>
  <a class="btn" href="${cav.url}" target="_blank" rel="noopener noreferrer">Questões no Caveira ↗</a>
- <div class="row"><span class="muted grow">PPPE + ${esc(t.disciplina)}${cav.sub?' + assunto':''} · abre em outra aba</span>
- <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${cav.url}').then(()=>alert('Link copiado'))">Copiar link</button></div>
+ <div class="row"><span class="muted grow">PPPE + ${esc(t.disciplina)}${cav.sub?' + assunto':''} · abre em outra aba</span></div>
  <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
  <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
  <button onclick="setStatus(${t.id},'pendente')">Pendente</button></div>
