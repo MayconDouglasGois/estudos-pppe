@@ -35,6 +35,24 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #reader.open{display:flex}#reader .top{padding:10px;display:flex;gap:8px;align-items:center;background:var(--navy)}
 #reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
 .err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}.alt{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}.alt.sel{outline:2px solid var(--orange)}.alt.certa{background:#123d2a;color:#5eeaa0}.alt.errada{background:#4a1616;color:#ff9c9c}.enun{white-space:pre-wrap;line-height:1.55}.comen{white-space:pre-wrap;line-height:1.5;background:#0d2244;border-radius:12px;padding:12px}
+
+@media(min-width:1024px){
+ header,main{max-width:1280px}
+ header{padding:22px 28px 6px}main{padding:8px 28px 84px}
+ h1{font-size:28px}
+ .hoje-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+ .hoje-col .card{margin:8px 0}
+ .hoje-col .materia{font-size:22px;padding:16px}
+ nav{justify-content:center}nav button{flex:0 1 220px;padding:15px 4px;font-size:15px}
+ #lista{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;align-items:start}
+ #lista>div{grid-column:1/-1}
+ #lista .topic{margin:4px 0}
+ .enun{font-size:17px}.alt{padding:14px 16px}
+ .sheet>div{max-width:980px;border-radius:22px;bottom:24px;max-height:92vh}
+ .sheet .pdf{display:inline-block;width:calc(50% - 8px);vertical-align:top;margin:4px 3px}
+ .seg{max-width:640px}
+ #reader .page canvas{max-height:calc(100vh - 90px);width:auto}
+}
 </style></head><body>
 <header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
@@ -130,13 +148,13 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
    bloco=`<div class="card"><div class="muted">Ciclo · dia ${atual} de ${dias.length}</div>
    ${mats.length?mats.map(matBtn).join('<div style="color:var(--orange);font-weight:800;text-align:center">+</div>'):'<p class="muted">Nenhuma matéria neste dia do ciclo.</p>'}
    <button class="primary" onclick="avancarCiclo()">Estudei, avançar</button></div>`}}
- $('#app').innerHTML=`<div class="row" style="margin:4px 0"><b class="grow">Cronograma</b><button class="blue small" onclick="abrirEditor()">✏️ Editar cronograma</button></div>
- ${bloco}
+ $('#app').innerHTML=`<div class="hoje-grid"><div class="hoje-col"><div class="row" style="margin:4px 0"><b class="grow">Cronograma</b><button class="blue small" onclick="abrirEditor()">✏️ Editar cronograma</button></div>
+ ${bloco}</div><div class="hoje-col">
  <button class="card disc" onclick="goTab('edital')"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span><span>›</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
  <button class="card disc" onclick="abrirCiclo(${lp.ciclo_atual})"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
  <span class="muted">Meta diária: ${lp.hoje.paginas}/10 páginas hoje${lp.hoje.paginas>=10?' · meta batida ✓':' · faltam '+(10-lp.hoje.paginas)} — toque pra continuar ›</span></button>
- ${cadernoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
+ ${cadernoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
 /* editor de cronograma */
