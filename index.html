@@ -2,7 +2,10 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Meus Estudos PPPE</title>
-<meta name="theme-color" content="#0b1e3a">
+<meta name="theme-color" content="#0b1f3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1e3a'/%3E%3Ctext x='32' y='30' font-family='Arial' font-weight='bold' font-size='17' fill='%23ff7a1a' text-anchor='middle'%3EPPPE%3C/text%3E%3Ctext x='32' y='50' font-family='Arial' font-weight='bold' font-size='12' fill='white' text-anchor='middle'%3EESTUDOS%3C/text%3E%3C/svg%3E">
 <style>
 :root{--navy:#0b1e3a;--navy2:#12294d;--card:#162f57;--orange:#ff7a1a;--text:#eef3fb;--muted:#9db2d0;--green:#2fbf71;--blue:#2f9bff;--line:#24406e}
@@ -285,4 +288,12 @@ $('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage()}};
 $('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage()}};
 $('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null};
 boot();
-</script></body></html>
+</script><button id="btn-instalar" class="primary" style="display:none;position:fixed;right:14px;bottom:84px;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4)">Instalar app</button>
+<script>
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('btn-instalar').style.display='block'});
+document.getElementById('btn-instalar').addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('btn-instalar').style.display='none'});
+window.addEventListener('appinstalled',()=>{document.getElementById('btn-instalar').style.display='none'});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+</body></html>
