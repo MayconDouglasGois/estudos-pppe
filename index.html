@@ -10,7 +10,7 @@
 <style>
 :root{--navy:#0b1e3a;--navy2:#12294d;--card:#162f57;--orange:#ff7a1a;--text:#eef3fb;--muted:#9db2d0;--green:#2fbf71;--blue:#2f9bff;--line:#24406e}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--navy),#081630);color:var(--text);min-height:100vh}
-header{padding:18px 16px 8px;max-width:860px;margin:auto}h1{margin:0;font-size:24px}h1 span{color:var(--orange)}
+header{padding:18px 16px 8px;max-width:860px;margin:auto;display:flex;align-items:flex-start;gap:12px}header .grow{flex:1}#btn-instalar{flex:none;margin-top:2px;box-shadow:0 6px 20px rgba(0,0,0,.4)}h1{margin:0;font-size:24px}h1 span{color:var(--orange)}
 .sub{color:var(--muted);font-size:13px;margin-top:2px}
 main{max-width:860px;margin:auto;padding:10px 14px 96px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
@@ -36,7 +36,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
 .err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}
 </style></head><body>
-<header><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></header>
+<header><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
 <button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="questoes">Questões</button><button data-t="leitura">Leitura</button>
@@ -288,7 +288,7 @@ $('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage()}};
 $('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage()}};
 $('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null};
 boot();
-</script><button id="btn-instalar" class="primary" style="display:none;position:fixed;right:14px;bottom:84px;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.4)">Instalar app</button>
+</script>
 <script>
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('btn-instalar').style.display='block'});
