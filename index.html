@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meus Estudos PPPE</title>
+<meta name="theme-color" content="#0b1e3a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1e3a'/%3E%3Ctext x='32' y='30' font-family='Arial' font-weight='bold' font-size='17' fill='%23ff7a1a' text-anchor='middle'%3EPPPE%3C/text%3E%3Ctext x='32' y='50' font-family='Arial' font-weight='bold' font-size='12' fill='white' text-anchor='middle'%3EESTUDOS%3C/text%3E%3C/svg%3E">
+<style>
+:root{--navy:#0b1e3a;--navy2:#12294d;--card:#162f57;--orange:#ff7a1a;--text:#eef3fb;--muted:#9db2d0;--green:#2fbf71;--blue:#2f9bff;--line:#24406e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--navy),#081630);color:var(--text);min-height:100vh}
+header{padding:18px 16px 8px;max-width:860px;margin:auto}h1{margin:0;font-size:24px}h1 span{color:var(--orange)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+main{max-width:860px;margin:auto;padding:10px 14px 96px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--navy2);color:var(--text);cursor:pointer}
+button:active{transform:scale(.98)}.primary{background:var(--orange);color:#1a0e00;font-weight:700}
+.green{background:#123d2a;color:#5eeaa0;font-weight:700}.blue{background:#123a63;color:#7cc4ff;font-weight:700}
+input,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d2244;color:var(--text);font:inherit;margin:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(8,22,48,.97);border-top:1px solid var(--line);display:flex;z-index:30}
+nav button{flex:1;background:none;border-radius:0;padding:13px 4px;color:var(--muted);font-size:13px}
+nav button.on{color:var(--orange);font-weight:800}
+.chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#0d2244;color:var(--muted)}
+.chip.estudando{background:#123a63;color:#7cc4ff}.chip.concluido{background:#123d2a;color:#5eeaa0}.chip.sem{background:#4a2a08;color:#ffb26b}
+.bar{height:8px;background:#0d2244;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--muted);font-size:13px}
+.topic{width:100%;text-align:left;display:block;margin:7px 0}.pdf{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}
+.pdf b{color:#ffb26b}.disc{width:100%;text-align:left;margin:8px 0}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none}.sheet.open{display:block}
+.sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#10264a;border-radius:22px 22px 0 0;padding:18px;max-width:860px;margin:auto}
+a.btn{display:block;text-align:center;text-decoration:none;background:var(--orange);color:#1a0e00;font-weight:800;padding:13px;border-radius:12px;margin:10px 0}
+.big{font-size:34px;font-weight:800}.qbtn{flex:1;padding:26px 8px;font-size:18px;font-weight:800}
+#reader{position:fixed;inset:0;background:#050d1d;z-index:50;display:none;flex-direction:column}
+#reader.open{display:flex}#reader .top{padding:10px;display:flex;gap:8px;align-items:center;background:var(--navy)}
+#reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
+.err{color:#ff9c9c}.ok{color:#5eeaa0}.hide{display:none}
+</style></head><body>
+<header><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></header>
+<main id="app"><div class="card">Carregando…</div></main>
+<nav id="nav" class="hide">
+<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="questoes">Questões</button><button data-t="leitura">Leitura</button>
+</nav>
+<div class="sheet" id="sheet"><div id="sheetbody"></div></div>
+<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
+<div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const SUPABASE_URL='https://mtyszaonlcmwhhqktboe.supabase.co';
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sb=null, D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}}, tab='hoje', openDisc=null, unlinked=null, q={disc:'',num:'',a:0,e:0};
+const PARES=[['Legislação Estadual','Direito Constitucional'],['Noções de Informática','Execução Penal'],['Língua Portuguesa','Direito Penal'],['Legislação Especial','Direito Administrativo'],['Ética no Serviço Público','Direito Processual Penal'],['Noções de Direitos Humanos e Participação Social','Atualidades']];
+const CAVEIRA={'Língua Portuguesa':4899,'Ética no Serviço Público':15444,'Legislação Estadual':21769,'Noções de Informática':3989,'Atualidades':8054,'Direito Administrativo':1,'Direito Constitucional':1010,'Direito Penal':1490,'Direito Processual Penal':2373,'Legislação Especial':17254,'Execução Penal':17642,'Noções de Direitos Humanos e Participação Social':13781};
+const ASSUNTOS={
+'Língua Portuguesa':[[5607,/interpreta|compreens|texto|gênero/i],[20662,/semântica|significa|sinônim|antonim/i],[5074,/morfolog|verbo|substantivo|adjetivo|advérbio|preposição|artigo|numeral/i],[5358,/sintaxe|oração|período|sujeito|predicado|complemento|adjunto|concordância|regência|crase|pontuação/i],[20357,/ortograf|acentua|norma culta/i],[21009,/fonét|fonolog|fonema|sílaba/i],[20263,/figura de linguagem|metáfora|ironia/i],[20354,/reescrita|reescrever/i],[20351,/pronome relativo|conjunção integrante/i]],
+'Ética no Serviço Público':[[15454,/serviço público|setor público|servidor|decreto|lei 8\.112|disciplinar/i],[15447,/ética e moral|moral/i],[15453,/democracia|cidadania/i],[15452,/princípio|valor/i],[15457,/trabalho|profissional/i]],
+'Noções de Informática':[[4560,/windows|linux|sistema operacional/i],[4121,/internet|navegador|browser|rede|web|site|url/i],[4210,/correio|e-mail|email/i],[4284,/segurança|vírus|malware|backup|senha|lgpd|proteção de dados/i],[4388,/word|excel|powerpoint|writer|calc|impress|editor de texto|planilha|apresentaç/i]],
+'Direito Administrativo':[[261,/agente|servidor|cargo|concurso/i],[323,/ato administrativo/i],[447,/contrato/i],[548,/licitaç/i],[775,/controle/i],[820,/improbidade/i],[951,/intervenção|desapropria/i],[900,/bem público|bens públicos/i],[42,/organização administrativa|administração direta|indireta|autarquia|fundação|empresa pública/i],[201,/poder|dever/i],[851,/processo administrativo/i],[20413,/regime disciplinar|8\.112/i],[14,/regime jurídico|princípios da administração/i],[742,/responsabilidade civil/i],[688,/serviço público/i],[980,/administração pública/i]],
+'Direito Constitucional':[[1076,/princípios fundamentais|fundamentos|objetivos fundamentais/i],[1083,/direitos e garantias|direitos fundamentais|direitos sociais|nacionalidade|direitos políticos/i],[1127,/organização do estado|federação|união|estados|municípios|distrito federal/i],[1157,/poder legislativo|poder executivo|poder judiciário|congresso|presidente|tribuna/i],[1272,/funções essenciais|ministério público|defensoria|advocacia/i],[1402,/defesa do estado|segurança pública|forças armadas|estado de defesa|estado de sítio/i],[1415,/controle de constitucionalidade|inconstitucionalidade/i],[1233,/emenda|reforma constitucional|poder constituinte/i],[1295,/ordem social|saúde|educação|previdência|assistência|família|índio|quilombo/i],[1308,/ordem econômica|ordem financeira/i],[1319,/tribut|orçamento|finanças/i]],
+'Direito Penal':[[1520,/princípio/i],[1559,/lei penal|tempo do crime|lugar do crime|territorialidade/i],[1606,/crime|fato típico|ilicitude|culpabilidade|tentativa|concurso de pessoas|erro/i],[1899,/pena|sanção/i],[2006,/punibilidade|prescrição|extinção/i],[2035,/contra a pessoa|homicídio|lesão corporal|contra a vida/i],[2098,/patrimônio|furto|roubo|estelionato/i],[2181,/dignidade sexual|estupro/i],[2257,/paz pública|associação criminosa/i],[2264,/fé pública|falsifica|moeda falsa/i],[2295,/administração pública|peculato|corrupção|prevaricação/i]],
+'Direito Processual Penal':[[2374,/introdu|princípios do processo|lei processual/i],[2438,/inquérito|investigação/i],[2533,/ação penal|ação civil/i],[2645,/jurisdição|competência/i],[2802,/prova/i],[3038,/cautelar|medida assecuratória/i],[3079,/prisão|liberdade provisória|fiança/i],[3343,/sujeito|juiz|ministério público|acusado|defensor|assistente/i],[3393,/citação|intimação|comunicação dos atos/i],[3419,/procedimento|processo comum|júri/i],[3639,/sentença/i],[3881,/habeas corpus|revisão criminal|mandado de segurança/i]],
+'Legislação Especial':[[17538,/idoso|10\.741/i],[17541,/desarmamento|10\.826/i],[17553,/maria da penha|11\.340/i],[17574,/droga|11\.343/i],[17605,/transferência.*preso|11\.671/i],[17610,/crime organizado|12\.850/i],[20445,/lgpd|13\.709|dados pessoais/i],[17337,/abuso de autoridade|13\.869/i],[21740,/15\.358|marco legal/i],[17443,/preconceito|racismo|7\.716/i],[17461,/hediondo|8\.072/i],[17476,/juizado|9\.099/i],[17495,/interceptação|9\.296/i],[17498,/tortura|9\.455/i],[17521,/lavagem|9\.613/i],[20337,/anticorrupção|12\.846/i]],
+'Execução Penal':[[17362,/execução penal|7\.210|condenado|regime|progressão|livramento|remição|falta disciplinar/i]],
+'Noções de Direitos Humanos e Participação Social':[[13782,/teoria|conceito|evolução histórica|gerações|dimensões/i],[13795,/declaração universal|dudh/i],[20373,/convenção americana|pacto de san josé/i],[14142,/constituição federal/i],[13835,/sistema global|onu|tratado/i],[14307,/plano nacional|programa nacional|pndh/i]]};
+function caveiraLink(t){const sid=CAVEIRA[t.disciplina];let sub='';for(const[id,re]of(ASSUNTOS[t.disciplina]||[]))if(re.test(t.item)){sub=id;break}
+ const disc=t.disciplina==='Execução Penal'&&sub?17254:sid;
+ return{url:`https://app.caveira.com/questions?career_id=80&subject_ids=${disc}&subtopic_ids=${sub}`,sub}}
+function natural(a,b){const n=s=>{const m=String(s).match(/aula[ _-]*(\d+)/i)||String(s).match(/^(\d+)/);return m?+m[1]:1e9};return n(a.nome||a.caminho)-n(b.nome||b.caminho)||String(a.nome).localeCompare(String(b.nome),'pt',{numeric:true})}
+function fmtNome(p){return decodeURIComponent((p.nome||p.caminho.split('/').pop()).replace(/\.pdf$/i,'').replace(/_/g,' '))}
+
+async function boot(){
+ const key=localStorage.getItem('sb_publishable');
+ if(!key)return configScreen();
+ sb=supabase.createClient(SUPABASE_URL,key);
+ const{data}=await sb.auth.getSession();
+ if(!data.session)return loginScreen();
+ loadAll();
+}
+function configScreen(msg=''){$('#app').innerHTML=`<div class="card"><h2>Conectar ao seu Supabase</h2>
+<p class="muted">Uma única vez neste aparelho: cole a chave <b>publishable</b> do projeto (Supabase → Settings → API Keys). É a chave pública, pode ficar salva aqui. Nunca cole a chave secreta.</p>
+${msg?`<p class="err">${esc(msg)}</p>`:''}<input id="ck" placeholder="sb_publishable_..." autocomplete="off">
+<button class="primary" style="width:100%" onclick="saveKey()">Salvar e continuar</button></div>`}
+function saveKey(){const v=$('#ck').value.trim();if(!v.startsWith('sb_publishable_'))return configScreen('Essa não parece a chave publishable (começa com sb_publishable_).');localStorage.setItem('sb_publishable',v);boot()}
+function loginScreen(msg=''){$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
+${msg?`<p class="err">${esc(msg)}</p>`:''}<input id="em" type="email" placeholder="E-mail" autocomplete="username">
+<input id="pw" type="password" placeholder="Senha" autocomplete="current-password">
+<button class="primary" style="width:100%" onclick="doLogin()">Entrar</button>
+<p class="muted"><a href="#" onclick="localStorage.removeItem('sb_publishable');boot();return false" style="color:var(--muted)">trocar a chave publishable</a></p></div>`}
+async function doLogin(){const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+ if(error)return loginScreen('Não entrou: '+error.message);loadAll()}
+async function fetchAll(table,order){let out=[],from=0;while(true){let q=sb.from(table).select('*').range(from,from+999);if(order)q=q.order(order);
+ const{data,error}=await q;if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
+async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus dados do Supabase…</div>';
+ try{D.disc=await fetchAll('disciplinas','ordem');D.top=await fetchAll('topicos','id');D.links=await fetchAll('topico_pdfs','id');
+ D.leitura=await fetchAll('leitura_dias','id');D.sessoes=await fetchAll('sessoes_questoes','id');
+ const cfg=await fetchAll('config');D.config={};cfg.forEach(c=>D.config[c.chave]=c.valor);
+ $('#nav').classList.remove('hide');render();
+ }catch(e){$('#app').innerHTML=`<div class="card"><p class="err">Erro ao carregar: ${esc(e.message||e)}</p>
+ <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
+ <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
+function render(){({hoje:vHoje,edital:vEdital,questoes:vQuestoes,leitura:vLeitura})[tab]()}
+function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
+function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
+function vHoje(){const par=+D.config.ciclo_par||1,[a,b]=PARES[(par-1)%6];const pr=progresso(D.top);
+ const prox=D.leitura.find(l=>!l.lido);const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
+ $('#app').innerHTML=`<div class="card"><div class="muted">Ciclo · par ${par} de 6 · 1h30 por matéria</div>
+ <h2>${esc(a)}<br><span style="color:var(--orange)">+</span> ${esc(b)}</h2>
+ <button class="primary" onclick="avancar(${par})">Estudei os dois, avançar</button></div>
+ <div class="card"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span></div>
+ <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></div>
+ ${prox?`<div class="card"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
+ <button class="blue" onclick="tab='leitura';render()">Abrir leitura</button></div>`:''}
+ ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><span class="grow">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)}</span><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
+async function avancar(par){const n=par%6+1;await sb.from('config').upsert({chave:'ciclo_par',valor:String(n)});D.config.ciclo_par=String(n);render()}
+async function setStatus(id,status){const t=D.top.find(x=>x.id===id);const patch={status};if(status==='concluido')patch.teoria_data=new Date().toISOString().slice(0,10);
+ const{error}=await sb.from('topicos').update(patch).eq('id',id);if(error)return alert(error.message);Object.assign(t,patch);render();if($('#sheet').classList.contains('open'))openTopic(id)}
+function vEdital(){const discs=D.disc.length?D.disc.map(d=>d.nome):[...new Set(D.top.map(t=>t.disciplina))];
+ $('#app').innerHTML=`<input id="busca" placeholder="Buscar tópico ou disciplina…" oninput="buscaTop(this.value)"><div id="lista">
+ ${discs.map(d=>{const ts=topicosDe(d),pr=progresso(ts);const sem=unlinked?unlinked.filter(u=>u.disc===d).length:null;
+ return`<button class="card disc" onclick="toggleDisc('${esc(d).replace(/'/g,"\\'")}')"><div class="row"><b class="grow">${esc(d)}</b>
+ ${sem?`<span class="chip sem">${sem} sem ligação</span>`:''}<span class="muted">${pr.c}/${ts.length} · ${pr.p}%</span></div>
+ <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
+ <div id="d-${esc(d)}" class="${openDisc===d?'':'hide'}">${openDisc===d?discBody(d):''}</div>`}).join('')}
+ ${unlinked&&unlinked.some(u=>!u.disc)?`<div class="card"><b>PDFs sem ligação — outra matéria</b>${unlinked.filter(u=>!u.disc).map(u=>unlinkedRow(u)).join('')}</div>`:''}
+ </div>`;
+ if(!unlinked)loadUnlinked();}
+function buscaTop(v){v=v.toLowerCase();if(!v)return render();
+ const ts=D.top.filter(t=>(t.disciplina+' '+t.item).toLowerCase().includes(v)).slice(0,60);
+ $('#lista').innerHTML=ts.map(t=>topicRow(t)).join('')||'<div class="card">Nada encontrado.</div>'}
+function toggleDisc(d){openDisc=openDisc===d?null:d;render()}
+function topicRow(t){return`<button class="card topic" onclick="openTopic(${t.id})"><span class="chip ${esc(t.status)}">${esc(t.status)}</span>
+ <b>${esc(t.numero)}</b> ${esc(t.item)} <span class="muted">· ${D.links.filter(l=>l.disciplina===t.disciplina&&String(l.numero)===String(t.numero)).length} PDFs</span></button>`}
+function discBody(d){const ts=topicosDe(d);const sem=unlinked?unlinked.filter(u=>u.disc===d):[];
+ return ts.map(topicRow).join('')+`<div class="card"><b>PDFs sem ligação de ${esc(d)}</b>
+ ${unlinked?(sem.length?sem.map(unlinkedRow).join(''):'<p class="muted">Nenhum PDF sem ligação desta matéria.</p>'):'<p class="muted">Conferindo o bucket…</p>'}</div>`}
+function unlinkedRow(u){return`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openPdf('${esc(u.caminho)}','${esc(fmtNome(u))}',null)">📄 ${esc(fmtNome(u))}</button>
+ <button class="blue" onclick="linkSheet('${esc(u.caminho)}','${esc(u.disc||'')}')">Ligar a um tópico</button></div>`}
+const FOLDER2DISC={'Lingua-Portuguesa':'Língua Portuguesa','Etica':'Ética no Serviço Público','Legislacao-Estadual':'Legislação Estadual','Nocoes-de-Informatica':'Noções de Informática','Atualidades':'Atualidades','Direito-Administrativo':'Direito Administrativo','Direito-Constitucional':'Direito Constitucional','Direito-Penal':'Direito Penal','Direito-Processual-Penal':'Direito Processual Penal','Legislacao-Especial':'Legislação Especial','Execucao-Penal':'Execução Penal','Direitos-Humanos':'Noções de Direitos Humanos e Participação Social'};
+async function listFolder(prefix){const{data,error}=await sb.storage.from('material').list(prefix,{limit:1000});if(error)throw error;return data||[]}
+async function loadUnlinked(){try{const linked=new Set(D.links.map(l=>l.caminho));const all=[];
+ const roots=await listFolder('');
+ for(const r of roots){if(r.id){all.push(r.name);continue}
+  const subs=await listFolder(r.name);
+  for(const s of subs){if(s.id){all.push(r.name+'/'+s.name);continue}
+   const files=await listFolder(r.name+'/'+s.name);
+   files.filter(f=>f.id).forEach(f=>all.push(r.name+'/'+s.name+'/'+f.name))}}
+ unlinked=all.filter(c=>!linked.has(c)).map(c=>({caminho:c,nome:c.split('/').pop(),disc:FOLDER2DISC[c.split('/')[0]]||null}));
+ if(tab==='edital')render();
+ }catch(e){unlinked=[];console.warn(e)}}
+function linkSheet(caminho,disc){const discs=[...new Set(D.top.map(t=>t.disciplina))];
+ $('#sheetbody').innerHTML=`<div class="row"><h3 class="grow">Ligar PDF a um tópico</h3><button onclick="closeSheet()">✕</button></div>
+ <p class="muted">${esc(caminho.split('/').pop())}</p>
+ <select id="ld" onchange="linkTopics()">${discs.map(d=>`<option ${d===disc?'selected':''}>${esc(d)}</option>`).join('')}</select>
+ <div id="lt"></div>`;$('#sheet').classList.add('open');window._linkPath=caminho;linkTopics()}
+function linkTopics(){const d=$('#ld').value;$('#lt').innerHTML=topicosDe(d).map(t=>
+ `<button class="card topic" onclick="doLink('${esc(d).replace(/'/g,"\\'")}','${esc(t.numero)}')"><b>${esc(t.numero)}</b> ${esc(t.item)}</button>`).join('')}
+async function doLink(disc,numero){const caminho=window._linkPath;
+ const{data,error}=await sb.from('topico_pdfs').insert({disciplina:disc,numero,caminho,nome:caminho.split('/').pop(),confianca:'manual'}).select().single();
+ if(error)return alert(error.message);D.links.push(data);unlinked=unlinked.filter(u=>u.caminho!==caminho);closeSheet();render();alert('Ligado! O PDF já aparece no tópico.')}
+function closeSheet(){$('#sheet').classList.remove('open')}
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filter(l=>l.disciplina===t.disciplina&&String(l.numero)===String(t.numero)).sort(natural);
+ const cav=caveiraLink(t);
+ $('#sheetbody').innerHTML=`<div class="row"><span class="chip ${esc(t.status)}">${esc(t.status)}</span><span class="grow"></span><button onclick="closeSheet()">✕</button></div>
+ <h2>${esc(t.numero)} — ${esc(t.item)}</h2><div class="muted">${esc(t.disciplina)}</div>
+ <a class="btn" href="${cav.url}" target="_blank" rel="noopener noreferrer">Questões no Caveira ↗</a>
+ <div class="row"><span class="muted grow">PPPE + ${esc(t.disciplina)}${cav.sub?' + assunto':''} · abre em outra aba</span>
+ <button onclick="navigator.clipboard&&navigator.clipboard.writeText('${cav.url}').then(()=>alert('Link copiado'))">Copiar link</button></div>
+ <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
+ <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
+ <button onclick="setStatus(${t.id},'pendente')">Pendente</button></div>
+ <b>Material no Supabase (${pdfs.length})</b><p class="muted">Em ordem crescente das aulas. Abrir um PDF marca o tópico como “Estudando”.</p>
+ ${pdfs.length?pdfs.map(p=>`<button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
+ $('#sheet').classList.add('open')}
+function vQuestoes(){const discs=[...new Set(D.top.map(t=>t.disciplina))];if(!q.disc)q.disc=discs[0];
+ const ts=topicosDe(q.disc);const tot=q.a+q.e;
+ const stats=discs.map(d=>{const s=D.sessoes.filter(x=>x.disciplina===d);const a=s.reduce((n,x)=>n+x.acertos,0),e=s.reduce((n,x)=>n+x.erros,0);
+ return d&&a+e?`<div class="row"><span class="grow">${esc(d)}</span><b>${a}/${a+e} · ${Math.round(a/(a+e)*100)}%</b></div>`:''}).join('');
+ $('#app').innerHTML=`<div class="card"><b>Registrar questões</b>
+ <select onchange="q.disc=this.value;q.num='';render()">${discs.map(d=>`<option ${d===q.disc?'selected':''}>${esc(d)}</option>`).join('')}</select>
+ <select onchange="q.num=this.value"><option value="">Tópico (opcional)</option>${ts.map(t=>`<option value="${esc(t.numero)}" ${String(q.num)===String(t.numero)?'selected':''}>${esc(t.numero)} — ${esc(t.item)}</option>`).join('')}</select>
+ <div class="row"><button class="qbtn green" onclick="q.a++;render()">+ Acerto<br><span class="big">${q.a}</span></button>
+ <button class="qbtn" style="background:#4a1616;color:#ff9c9c" onclick="q.e++;render()">+ Erro<br><span class="big">${q.e}</span></button></div>
+ <p class="muted">${tot?`Sessão: ${q.a}/${tot} · ${Math.round(q.a/tot*100)}%`:'Toque a cada questão respondida.'}</p>
+ <button class="primary" style="width:100%" onclick="salvarQuestoes()" ${tot?'':'disabled'}>Salvar sessão</button></div>
+ ${stats?`<div class="card"><b>Aproveitamento por matéria</b>${stats}</div>`:''}`}
+async function salvarQuestoes(){const{data,error}=await sb.from('sessoes_questoes').insert({disciplina:q.disc,numero:q.num||null,acertos:q.a,erros:q.e}).select().single();
+ if(error)return alert(error.message);D.sessoes.push(data);q.a=q.e=0;render();alert('Sessão salva!')}
+function vLeitura(){const lidos=D.leitura.filter(l=>l.lido).length;
+ $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">Plano de leitura</b><span>${lidos}/${D.leitura.length} lidos</span></div>
+ <div class="bar" style="margin-top:8px"><i style="width:${D.leitura.length?lidos/D.leitura.length*100:0}%"></i></div>
+ ${D.config.leitura_pdf?'':'<p class="muted">Envie o PDF da lei seca uma vez; ele fica no seu Supabase e cada dia abre na página certa, marcando lido ao abrir.</p><input type="file" accept="application/pdf" onchange="uploadLeitura(this)">'}
+ </div>${D.leitura.map(l=>`<div class="card"><div class="row"><span class="chip ${l.lido?'concluido':''}">${l.lido?'lido':'pendente'}</span>
+ <b class="grow">${esc(l.dia)} — ${esc(l.leitura)}</b></div>
+ <div class="row" style="margin-top:8px"><button class="blue" onclick="abrirLeitura(${l.id})">Abrir na pág. ${esc(l.pagina)}</button>
+ ${l.lido?`<button onclick="marcarLeitura(${l.id},false)">Desmarcar</button>`:''}</div></div>`).join('')}`}
+async function uploadLeitura(inp){const f=inp.files[0];if(!f)return;const path='leitura/lei-seca.pdf';
+ const{error}=await sb.storage.from('material').upload(path,f,{upsert:true,contentType:'application/pdf'});
+ if(error)return alert(error.message);await sb.from('config').upsert({chave:'leitura_pdf',valor:path});D.config.leitura_pdf=path;render();alert('PDF de leitura enviado!')}
+async function marcarLeitura(id,lido){const{error}=await sb.from('leitura_dias').update({lido,lido_em:lido?new Date().toISOString().slice(0,10):null}).eq('id',id);
+ if(error)return alert(error.message);Object.assign(D.leitura.find(l=>l.id===id),{lido});render()}
+async function abrirLeitura(id){const l=D.leitura.find(x=>x.id===id);
+ if(!D.config.leitura_pdf)return alert('Envie o PDF da lei seca primeiro (topo da tela Leitura).');
+ await marcarLeitura(id,true);openPdf(D.config.leitura_pdf,l.dia+' — '+l.leitura,null,l.pagina||1)}
+/* leitor */
+let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false;
+async function openPdf(caminho,titulo,topicId,page=1){
+ if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
+ $('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';$('#rcanvas').width=0;
+ try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
+  const buf=await data.arrayBuffer();let pw=localStorage.getItem('curso_senha')||'';
+  while(true){try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw}).promise;break}
+   catch(e){if(e.name==='PasswordException'){pw=prompt('Senha do curso (fica salva só neste aparelho):')||'';if(!pw)throw e;localStorage.setItem('curso_senha',pw)}
+   else throw e}}
+  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage();
+ }catch(e){$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
+async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
+ try{const page=await pdfDoc.getPage(pdfPage);const vp0=page.getViewport({scale:1});
+  const scale=Math.min(2.2,($('#reader .page').clientWidth-16)/vp0.width);const vp=page.getViewport({scale});
+  const c=$('#rcanvas');c.width=vp.width;c.height=vp.height;
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  $('#rpinfo').textContent=pdfPage+'/'+pdfTotal;$('#reader .page').scrollTop=0;
+ }finally{rendering=false}}
+$('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage()}};
+$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage()}};
+$('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null};
+boot();
+</script></body></html>
