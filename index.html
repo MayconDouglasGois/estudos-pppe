@@ -34,12 +34,12 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #reader{position:fixed;inset:0;background:#050d1d;z-index:50;display:none;flex-direction:column}
 #reader.open{display:flex}#reader .top{padding:10px;display:flex;gap:8px;align-items:center;background:var(--navy)}
 #reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
-.err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}
+.err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}.alt{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}.alt.sel{outline:2px solid var(--orange)}.alt.certa{background:#123d2a;color:#5eeaa0}.alt.errada{background:#4a1616;color:#ff9c9c}.enun{white-space:pre-wrap;line-height:1.55}.comen{white-space:pre-wrap;line-height:1.5;background:#0d2244;border-radius:12px;padding:12px}
 </style></head><body>
 <header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
-<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="questoes">Questões</button><button data-t="leitura">Leitura</button>
+<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button>
 </nav>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
 <div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
@@ -103,7 +103,7 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus 
  <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
  <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
-function render(){({hoje:vHoje,edital:vEdital,questoes:vQuestoes,leitura:vLeitura})[tab]()}
+function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura})[tab]()}
 function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
 function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
@@ -136,7 +136,7 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
  ${prox?`<button class="card disc" onclick="goTab('leitura')"><div class="muted">Leitura do dia</div><h3>${esc(prox.dia)} — ${esc(prox.leitura)}</h3>
  <span class="muted">Toque pra abrir a leitura ›</span></button>`:''}
- ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
+ ${cadernoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
 /* editor de cronograma */
@@ -235,20 +235,72 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  <b>Material no Supabase (${pdfs.length})</b><p class="muted">Em ordem crescente das aulas. Abrir um PDF marca o tópico como “Estudando”.</p>
  ${pdfs.length?pdfs.map(p=>`<button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
  $('#sheet').classList.add('open')}
-function vQuestoes(){const discs=[...new Set(D.top.map(t=>t.disciplina))];if(!q.disc)q.disc=discs[0];
- const ts=topicosDe(q.disc);const tot=q.a+q.e;
- const stats=discs.map(d=>{const s=D.sessoes.filter(x=>x.disciplina===d);const a=s.reduce((n,x)=>n+x.acertos,0),e=s.reduce((n,x)=>n+x.erros,0);
- return d&&a+e?`<div class="row"><span class="grow">${esc(d)}</span><b>${a}/${a+e} · ${Math.round(a/(a+e)*100)}%</b></div>`:''}).join('');
- $('#app').innerHTML=`<div class="card"><b>Registrar questões</b>
- <select onchange="q.disc=this.value;q.num='';render()">${discs.map(d=>`<option ${d===q.disc?'selected':''}>${esc(d)}</option>`).join('')}</select>
- <select onchange="q.num=this.value"><option value="">Tópico (opcional)</option>${ts.map(t=>`<option value="${esc(t.numero)}" ${String(q.num)===String(t.numero)?'selected':''}>${esc(t.numero)} — ${esc(t.item)}</option>`).join('')}</select>
- <div class="row"><button class="qbtn green" onclick="q.a++;render()">+ Acerto<br><span class="big">${q.a}</span></button>
- <button class="qbtn" style="background:#4a1616;color:#ff9c9c" onclick="q.e++;render()">+ Erro<br><span class="big">${q.e}</span></button></div>
- <p class="muted">${tot?`Sessão: ${q.a}/${tot} · ${Math.round(q.a/tot*100)}%`:'Toque a cada questão respondida.'}</p>
- <button class="primary" style="width:100%" onclick="salvarQuestoes()" ${tot?'':'disabled'}>Salvar sessão</button></div>
- ${stats?`<div class="card"><b>Aproveitamento por matéria</b>${stats}</div>`:''}`}
-async function salvarQuestoes(){const{data,error}=await sb.from('sessoes_questoes').insert({disciplina:q.disc,numero:q.num||null,acertos:q.a,erros:q.e}).select().single();
- if(error)return alert(error.message);D.sessoes.push(data);q.a=q.e=0;render();alert('Sessão salva!')}
+
+/* Caderno de Erros — config.caderno_erros (JSON) */
+let cadF={pendentes:true,disc:'',caderno:''}, cadSel={}, cadShow={};
+function getCaderno(){try{const c=JSON.parse(D.config.caderno_erros||'null');
+ if(Array.isArray(c))return c;if(c&&Array.isArray(c.questoes))return c.questoes;if(c&&Array.isArray(c.items))return c.items}catch(e){}return[]}
+async function saveCaderno(list){let raw;try{raw=JSON.parse(D.config.caderno_erros||'null')}catch(e){}
+ let valor;if(raw&&!Array.isArray(raw)&&(raw.questoes||raw.items)){const k=raw.questoes?'questoes':'items';valor=JSON.stringify({...raw,[k]:list})}
+ else valor=JSON.stringify(list);
+ const{error}=await sb.from('config').upsert({chave:'caderno_erros',valor});
+ if(error){alert(error.message);return false}D.config.caderno_erros=valor;return true}
+function cadId(q,i){return String(q.codigo||q.code||q.id||q.q||i)}
+function cadProxima(q){return q.proxima_revisao||q.proximaRevisao||(q.revisao&&q.revisao.proxima)||q.revisar_em||null}
+function cadPendente(q){const d=cadProxima(q);if(!d)return true;return String(d).slice(0,10)<=new Date().toISOString().slice(0,10)}
+function cadAlts(q){const a=q.alternativas||q.opcoes||q.alternatives||[];
+ return a.map((x,i)=>typeof x==='string'?{letra:'ABCDE'[i],texto:x}:{letra:x.letra||x.letter||'ABCDE'[i],texto:x.texto||x.text||x.conteudo||''})}
+function cadCadernos(q){const c=q.cadernos||q.caderno||[];return Array.isArray(c)?c:[c].filter(Boolean)}
+function cadernoCard(){const list=getCaderno();const pend=list.filter(cadPendente).length;
+ return`<button class="card disc" onclick="goTab('caderno')"><div class="row"><b class="grow">📕 Caderno de Erros</b>
+ <span>${pend} pendente${pend===1?'':'s'} de ${list.length}</span><span>›</span></div>
+ <div class="muted" style="margin-top:4px">Questões erradas do Projeto Caveira pra revisar periodicamente ›</div></button>`}
+function vCaderno(){const list=getCaderno();
+ const discs=[...new Set(list.map(q=>q.disciplina).filter(Boolean))].sort();
+ const cads=[...new Set(list.flatMap(cadCadernos))].sort();
+ let items=list.map((q,i)=>({q,i})).filter(({q})=>(!cadF.pendentes||cadPendente(q))
+  &&(!cadF.disc||q.disciplina===cadF.disc)&&(!cadF.caderno||cadCadernos(q).includes(cadF.caderno)));
+ items.sort((a,b)=>String(cadProxima(a.q)||'').localeCompare(String(cadProxima(b.q)||'')));
+ const pend=list.filter(cadPendente).length;
+ $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">📕 Caderno de Erros</b><span class="chip sem">${pend} pendentes</span></div>
+ <p class="muted">Suas questões erradas do Projeto Caveira, sincronizadas ao final do dia. Responda de novo e marque como foi — a revisão espaçada agenda o próximo retorno (1, 3, 7, 15, 30, 60 dias).</p>
+ <div class="seg"><button class="${cadF.pendentes?'on':''}" onclick="cadF.pendentes=true;render()">Pendentes (${pend})</button>
+ <button class="${!cadF.pendentes?'on':''}" onclick="cadF.pendentes=false;render()">Todas (${list.length})</button></div>
+ <select onchange="cadF.disc=this.value;render()"><option value="">Todas as disciplinas</option>
+ ${discs.map(d=>`<option ${d===cadF.disc?'selected':''}>${esc(d)}</option>`).join('')}</select>
+ <select onchange="cadF.caderno=this.value;render()"><option value="">Todos os cadernos</option>
+ ${cads.map(d=>`<option ${d===cadF.caderno?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
+ ${list.length?(items.length?items.map(({q,i})=>cadRow(q,i)).join(''):'<div class="card">Nada neste filtro. 🎉</div>')
+ :'<div class="card"><b>Caderno vazio por enquanto.</b><p class="muted">As questões erradas do Projeto Caveira entram aqui na sincronização ao final do dia.</p></div>'}`}
+function cadRow(q,i){const id=cadId(q,i),alts=cadAlts(q),show=cadShow[id],sel=cadSel[id];
+ const gab=String(q.gabarito||q.resposta||'').trim().toUpperCase();
+ const prox=cadProxima(q),etapa=q.etapa_revisao??(q.revisao&&q.revisao.etapa)??0;
+ return`<div class="card"><div class="row"><span class="chip ${cadPendente(q)?'sem':'concluido'}">${cadPendente(q)?'revisar':'agendada'+(prox?' '+esc(String(prox).slice(0,10).split('-').reverse().join('/')):'')}</span>
+ <span class="chip">${esc(id)}</span>${q.banca?`<span class="chip">${esc(q.banca)}</span>`:''}
+ ${cadCadernos(q).map(c=>`<span class="chip estudando">${esc(c)}</span>`).join('')}</div>
+ <div class="muted" style="margin:6px 0">${esc(q.disciplina||'')}${q.assunto?' · '+esc(q.assunto):''}${etapa?' · revisão '+(+etapa+1):''}</div>
+ <div class="enun">${esc(q.enunciado||q.questao||q.texto||'')}</div>
+ <div style="margin-top:8px">${alts.map(a=>{const L=String(a.letra).toUpperCase();
+  const cls=show?(L===gab?'certa':(sel===L?'errada':'')):(sel===L?'sel':'');
+  return`<button class="alt ${cls}" onclick="cadSel['${esc(id)}']='${esc(L)}';render()"><b>${esc(L)})</b> ${esc(a.texto)}</button>`}).join('')}</div>
+ ${show?`<p><b>Gabarito: ${esc(gab||'—')}</b>${sel?(sel===gab?' <span class="ok">— você acertou ✓</span>':' <span class="err">— você marcou '+esc(sel)+'</span>'):''}</p>
+ ${q.comentario||q.comentario_professor?`<div class="comen"><b>Comentário do professor</b>\n${esc(q.comentario||q.comentario_professor)}</div>`:''}
+ <div class="row" style="margin-top:10px"><button class="green grow" onclick="cadRevisar(${i},true)">Acertei agora ✓</button>
+ <button class="grow" style="background:#4a1616;color:#ff9c9c" onclick="cadRevisar(${i},false)">Errei de novo ✗</button></div>`
+ :`<button class="primary" style="width:100%;margin-top:8px" onclick="cadShow['${esc(id)}']=true;render()">Ver gabarito e comentário</button>`}
+ </div>`}
+async function cadRevisar(i,acertou){const list=getCaderno();const q=list[i];if(!q)return;
+ const INTERVALOS=[1,3,7,15,30,60];
+ let etapa=+(q.etapa_revisao??(q.revisao&&q.revisao.etapa)??0)||0;
+ etapa=acertou?Math.min(etapa+1,INTERVALOS.length-1):0;
+ const dias=INTERVALOS[etapa];const prox=new Date();prox.setDate(prox.getDate()+dias);
+ const proxStr=prox.toISOString().slice(0,10),hoje=new Date().toISOString().slice(0,10);
+ q.etapa_revisao=etapa;q.proxima_revisao=proxStr;q.ultima_revisao=hoje;
+ q.revisao={...(typeof q.revisao==='object'&&q.revisao?q.revisao:{}),etapa,proxima:proxStr,ultima:hoje};
+ q.historico_revisoes=[...(Array.isArray(q.historico_revisoes)?q.historico_revisoes:[]),{data:hoje,acertou:!!acertou,intervalo_dias:dias}];
+ if(await saveCaderno(list)){const id=cadId(q,i);delete cadShow[id];delete cadSel[id];render();
+  alert(acertou?`Boa! Próxima revisão em ${dias} dia${dias>1?'s':''} (${proxStr.split('-').reverse().join('/')}).`
+   :`Sem problema — ela volta amanhã pra você tentar de novo.`)}}
 function vLeitura(){const lidos=D.leitura.filter(l=>l.lido).length;
  $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">Plano de leitura</b><span>${lidos}/${D.leitura.length} lidos</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${D.leitura.length?lidos/D.leitura.length*100:0}%"></i></div>
