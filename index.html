@@ -360,20 +360,52 @@ function avisoLinhas(n){if(!n)return'Escreva o texto: a estimativa usa ~60 carac
  if(n<30)return`⚠️ ${n} linhas estimadas — abaixo de 30. Mire 27–30: texto curto tende a desenvolver menos e cada erro pesa mais (desconto 2×NE÷TL).`;
  if(n>30)return`⚠️ ${n} linhas estimadas — acima de 30! Na prova, o que passar da linha 30 é desconsiderado. Corte ${n-30} linha(s).`;
  return'✓ 30 linhas estimadas — no limite da prova.'}
-function atualizarContador(){const el=$('#red-texto');if(!el)return;const n=linhasEstimadas(el.value);
+let redModo='texto',redForm={tema:'',comando:'',texto:''},redPdf=null;
+function redCapturar(){const t=$('#red-tema'),c=$('#red-comando'),x=$('#red-texto');
+ if(t)redForm.tema=t.value;if(c)redForm.comando=c.value;if(x)redForm.texto=x.value}
+function redSetModo(m){redCapturar();redModo=m;render()}
+function atualizarContador(){redCapturar();const b=$('#red-salvar');if(!b)return;
+ if(redModo==='pdf'){b.disabled=!redForm.tema.trim()||!redPdf;return}
+ const el=$('#red-texto');if(!el)return;const n=linhasEstimadas(el.value);
  const c=$('#red-contador');c.textContent=avisoLinhas(n);
  c.className=n===30?'ok':(n?'warn':'muted');
  $('#red-chars').textContent=el.value.trim()?el.value.trim().length+' caracteres':'';
- const b=$('#red-salvar');if(b)b.disabled=!el.value.trim()||!$('#red-tema').value.trim()}
+ b.disabled=!el.value.trim()||!redForm.tema.trim()}
+async function redEscolherPdf(input){const f=input.files&&input.files[0];const msg=$('#red-pdf-msg');
+ redPdf=null;atualizarContador();if(!f)return;
+ const falha=t=>{msg.textContent='⚠️ '+t;msg.className='warn';input.value='';atualizarContador()};
+ if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')return falha('O arquivo precisa ser um PDF.');
+ if(f.size>15*1024*1024)return falha('PDF com mais de 15 MB. Reduza a resolução do scan/foto e tente de novo.');
+ msg.className='muted';msg.textContent='Conferindo o PDF…';
+ try{const buf=await f.arrayBuffer();const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,5)));
+  if(head!=='%PDF-')return falha('Esse arquivo não parece um PDF válido.');
+  const task=pdfjsLib.getDocument({data:new Uint8Array(buf)});
+  let comSenha=false;task.onPassword=()=>{comSenha=true;try{task.destroy()}catch(e){}};
+  const doc=await task.promise.catch(e=>{if(comSenha||/password/i.test(e&&e.message||''))throw new Error('senha');throw e});
+  const paginas=doc.numPages;try{await doc.destroy()}catch(e){}
+  redPdf={file:f,nome:f.name,paginas};
+  msg.className='ok';msg.textContent='✓ '+f.name+' · '+paginas+' página'+(paginas>1?'s':'')+' · '+(f.size/1048576).toFixed(1).replace('.',',')+' MB — pronto pra enviar.';
+ }catch(e){return falha(e&&e.message==='senha'?'Esse PDF está com senha. Envie a folha sem senha pra correção conseguir abrir.':'Não consegui abrir esse PDF. Confira se ele abre no seu aparelho e tente de novo.')}
+ atualizarContador()}
+async function abrirRedacaoPdf(i){const r=getRedacoes()[i];if(!r||!r.pdf||!r.pdf.caminho)return;
+ const w=window.open('','_blank');
+ try{const{data,error}=await sb.storage.from('material').createSignedUrl(r.pdf.caminho,3600);
+  if(error)throw error;if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
+ catch(e){if(w)w.close();alert('Não abriu o PDF: '+(e.message||e))}}
 function vRedacao(){const list=getRedacoes();
  $('#app').innerHTML=`<div class="card"><b>✍️ Nova redação</b>
  <p class="muted">Critérios Cebraspe/PPPE: texto dissertativo de até 30 linhas sobre atualidade (segurança prisional e direitos humanos), vale <b>10</b>, mínimo <b>5</b> pra não eliminar. Nota: <b>NPD = NC − 2×NE÷TL</b> — conteúdo (apresentação/estrutura + desenvolvimento dos aspectos, conceito 0–4 por quesito) menos os erros de grafia, morfossintaxe e propriedade vocabular.</p>
- <label>Tema</label><input id="red-tema" placeholder="Ex.: A garantia dos direitos humanos no sistema prisional brasileiro" oninput="atualizarContador()">
+ <label>Tema</label><input id="red-tema" placeholder="Ex.: A garantia dos direitos humanos no sistema prisional brasileiro" value="${esc(redForm.tema)}" oninput="atualizarContador()">
  <label>Comando / aspectos a abordar (um por linha, se houver)</label>
- <textarea id="red-comando" rows="3" placeholder="Ex.:&#10;1. Cumprimento da pena e ressocialização&#10;2. Respeito aos direitos humanos de detentos e egressos"></textarea>
- <label>Texto</label>
- <textarea id="red-texto" rows="16" placeholder="Escreva sua redação aqui, separando os parágrafos com uma linha em branco…" oninput="atualizarContador()"></textarea>
- <div class="row"><span id="red-contador" class="muted grow"></span><span id="red-chars" class="muted"></span></div>
+ <textarea id="red-comando" rows="3" placeholder="Ex.:&#10;1. Cumprimento da pena e ressocialização&#10;2. Respeito aos direitos humanos de detentos e egressos" oninput="atualizarContador()">${esc(redForm.comando)}</textarea>
+ <div class="seg" style="margin:10px 0"><button class="${redModo==='texto'?'on':''}" onclick="redSetModo('texto')">Colar o texto</button>
+ <button class="${redModo==='pdf'?'on':''}" onclick="redSetModo('pdf')">Enviar em PDF</button></div>
+ ${redModo==='pdf'?`<label>PDF da folha manuscrita (sem senha, até 15 MB)</label>
+ <input id="red-pdf" type="file" accept="application/pdf,.pdf" onchange="redEscolherPdf(this)">
+ <div id="red-pdf-msg" class="${redPdf?'ok':'muted'}">${redPdf?'✓ '+esc(redPdf.nome)+' · '+redPdf.paginas+' página'+(redPdf.paginas>1?'s':'')+' — pronto pra enviar.':'Foto/scan da folha em PDF, legível e sem senha. A correção transcreve, conta as linhas e corrige pelos critérios da banca.'}</div>`
+ :`<label>Texto</label>
+ <textarea id="red-texto" rows="16" placeholder="Escreva sua redação aqui, separando os parágrafos com uma linha em branco…" oninput="atualizarContador()">${esc(redForm.texto)}</textarea>
+ <div class="row"><span id="red-contador" class="muted grow"></span><span id="red-chars" class="muted"></span></div>`}
  <button id="red-salvar" class="primary" style="width:100%;margin-top:10px" disabled onclick="salvarRedacao()">Salvar e pedir correção</button>
  <p class="muted">Ao salvar, ela fica <b>aguardando correção</b>: a correção pelos critérios da banca é feita fora do site e o resultado (quesitos, erros listados e nota) aparece aqui no histórico. Não assine o texto — na prova, identificação anula a discursiva.</p></div>
  <div class="card"><b>Histórico (${list.length})</b>
@@ -399,19 +431,38 @@ function redacaoItem(r,i){const st=redStatus(r),nota=redNota(r),c=r.correcao||r.
  ${c.prioridades||c.correcoes_prioritarias?`<b>Correções prioritárias</b>${lista(c.prioridades||c.correcoes_prioritarias)}`:''}
  ${c.reescrita||c.paragrafo_modelo?`<b>Parágrafo-modelo</b><p class="comen">${esc(c.reescrita||c.paragrafo_modelo)}</p>`:''}
  ${c.observacoes||c.comentario?`<p class="muted" style="white-space:pre-wrap">${esc(c.observacoes||c.comentario)}</p>`:''}
- <details><summary class="muted">Ver texto</summary><p class="enun">${esc(r.texto||'')}</p></details>
+ ${r.pdf&&r.pdf.caminho?`<div class="row" style="margin-top:8px"><button class="blue small" onclick="abrirRedacaoPdf(${i})">📄 Abrir PDF da folha</button>
+ <span class="muted">${esc(r.pdf.nome||'redacao.pdf')}${r.pdf.paginas?' · '+r.pdf.paginas+' página'+(r.pdf.paginas>1?'s':''):''}</span></div>`:''}
+ ${r.texto?`<details><summary class="muted">Ver texto</summary><p class="enun">${esc(r.texto)}</p></details>`:''}
  <button class="small" style="margin-top:8px" onclick="apagarRedacao(${i})">Apagar</button></div>`}
-async function salvarRedacao(){const tema=$('#red-tema').value.trim(),comando=$('#red-comando').value.trim(),texto=$('#red-texto').value.trim();
- if(!tema||!texto)return alert('Preencha o tema e o texto.');
+async function salvarRedacao(){redCapturar();
+ const tema=redForm.tema.trim(),comando=redForm.comando.trim();
+ if(!tema)return alert('Preencha o tema.');
+ const btn=$('#red-salvar');const travar=v=>{if(btn){btn.disabled=v;btn.textContent=v?'Enviando…':'Salvar e pedir correção'}};
+ if(redModo==='pdf'){
+  if(!redPdf)return alert('Escolha o PDF da folha.');
+  const id='red-'+Date.now(),caminho='redacoes/'+id+'.pdf';travar(true);
+  const{error}=await sb.storage.from('material').upload(caminho,redPdf.file,{contentType:'application/pdf',upsert:false});
+  if(error){travar(false);return alert('Não enviou o PDF: '+error.message+'\n(Conta somente-leitura não grava redação.)')}
+  const item={id,data:new Date().toISOString(),tema,comando,texto:'',linhas_estimadas:null,
+   pdf:{caminho,nome:redPdf.nome,paginas:redPdf.paginas},status:'aguardando_correcao',correcao:null};
+  if(await saveRedacoes([item,...getRedacoes()])){redPdf=null;redForm={tema:'',comando:'',texto:''};render();
+   alert('Redação em PDF salva e aguardando correção. O resultado aparece aqui no histórico.')}
+  else{try{await sb.storage.from('material').remove([caminho])}catch(e){}travar(false)}
+  return}
+ const texto=redForm.texto.trim();
+ if(!texto)return alert('Preencha o tema e o texto.');
  const tl=linhasEstimadas(texto);
  if(tl>30&&!confirm(`Texto com ${tl} linhas estimadas: na prova, além da linha 30 é desconsiderado. Salvar mesmo assim?`))return;
  const item={id:'red-'+Date.now(),data:new Date().toISOString(),tema,comando,texto,
   linhas_estimadas:tl,status:'aguardando_correcao',correcao:null};
- const list=[item,...getRedacoes()];
- if(await saveRedacoes(list)){render();alert('Redação salva e aguardando correção. O resultado aparece aqui no histórico.')}}
+ travar(true);
+ if(await saveRedacoes([item,...getRedacoes()])){redForm={tema:'',comando:'',texto:''};render();alert('Redação salva e aguardando correção. O resultado aparece aqui no histórico.')}
+ else travar(false)}
 async function apagarRedacao(i){const list=getRedacoes();if(!list[i])return;
  if(!confirm('Apagar esta redação do histórico?'))return;
- list.splice(i,1);if(await saveRedacoes(list))render()}
+ const caminho=list[i].pdf&&list[i].pdf.caminho;list.splice(i,1);
+ if(await saveRedacoes(list)){if(caminho){try{await sb.storage.from('material').remove([caminho])}catch(e){}}render()}}
 
 /* leitura v2: ciclos + progresso por página (config.leitura_progresso) */
 const LEITURA_TOTAIS={1:365,2:217};
