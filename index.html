@@ -18,9 +18,21 @@ button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var
 button:active{transform:scale(.98)}.primary{background:var(--orange);color:#1a0e00;font-weight:700}
 .green{background:#123d2a;color:#5eeaa0;font-weight:700}.blue{background:#123a63;color:#7cc4ff;font-weight:700}
 input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d2244;color:var(--text);font:inherit;margin:6px 0}textarea{resize:vertical;line-height:1.55}label{font-size:13px;color:var(--muted);font-weight:700}.warn{color:#ffb26b}.redtable{width:100%;border-collapse:collapse;font-size:13px}.redtable td,.redtable th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}details summary{cursor:pointer}
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(8,22,48,.97);border-top:1px solid var(--line);display:flex;z-index:30}
-nav button{flex:1;background:none;border-radius:0;padding:13px 4px;color:var(--muted);font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(8,22,48,.97);border-top:1px solid var(--line);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:8px 4px 9px;color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .navico{display:block;font-size:21px;line-height:1.15}
 nav button.on{color:var(--orange);font-weight:800}
+.estudos-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.estudo-opcao{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 14px;display:flex;flex-direction:column;gap:6px;min-height:168px}
+.estudo-opcao .ico{display:block;font-size:42px;line-height:1.1}
+.estudo-opcao b{font-size:18px}
+.estudo-opcao .desc{color:var(--muted);font-size:13px;line-height:1.45;flex:1}
+.estudo-opcao .resumo{color:#ffb26b;font-weight:800;font-size:13px}
+.seletor-estudos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 2px}
+.seletor-estudos button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px;font-size:12px;color:var(--muted);border:1px solid var(--line)}
+.seletor-estudos button .ico{display:block;font-size:23px;line-height:1.15}
+.seletor-estudos button.on{background:var(--orange);color:#1a0e00;font-weight:800;border-color:var(--orange)}
+@media(max-width:420px){.estudos-grid{grid-template-columns:1fr 1fr;gap:9px}.estudo-opcao{padding:14px 11px;min-height:158px}.estudo-opcao .ico{font-size:36px}.estudo-opcao b{font-size:16px}.seletor-estudos button{font-size:11px}}
 .chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#0d2244;color:var(--muted)}
 .chip.estudando{background:#123a63;color:#7cc4ff}.chip.concluido{background:#123d2a;color:#5eeaa0}.chip.sem{background:#4a2a08;color:#ffb26b}
 .bar{height:8px;background:#0d2244;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
@@ -56,7 +68,8 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
  .hoje-col>.card{display:flex;flex-direction:column}
  .hoje-col>.card .primary{margin-top:auto;align-self:flex-start}
  .hoje-col .materia{font-size:22px;padding:16px}
- nav{justify-content:center}nav button{flex:0 1 220px;padding:15px 4px;font-size:15px}
+ nav{justify-content:center}nav button{flex:0 1 220px;padding:10px 4px 11px;font-size:15px}nav button .navico{font-size:23px}
+ .estudos-grid{grid-template-columns:repeat(4,1fr)}
  #lista{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;align-items:start}
  #lista>div{grid-column:1/-1}
  #lista .topic{margin:4px 0}
@@ -70,7 +83,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 <header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button><button id="btn-deslogar" style="display:none" onclick="deslogar()">Deslogar</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
-<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button><button data-t="redacao">Redação</button><button data-t="dados">Dados</button>
+<button data-t="hoje" class="on"><span class="navico">🏠</span>Hoje</button><button data-t="edital"><span class="navico">📋</span>Edital</button><button data-t="estudos"><span class="navico">📚</span>Estudos</button>
 </nav>
 <div id="timerbar"><div class="grow"><div id="timerbar-titulo" style="font-weight:800"></div><div class="muted" id="timerbar-sub"></div></div><div class="tempo" id="timerbar-tempo">00:00</div><button class="primary" onclick="pararTimerExterno()">Parar</button><button onclick="descartarTimerExterno()" title="Descartar sem salvar">✕</button></div>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
@@ -84,7 +97,7 @@ const SUPABASE_URL='https://mtyszaonlcmwhhqktboe.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_9oe0_Asj9JRpjGGNoZvWUA_9K9Ulw-C';
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let sb=null, D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}}, tab='hoje', openDisc=null, unlinked=null, q={disc:'',num:'',a:0,e:0};
+let sb=null, D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}}, tab='hoje', estudosSecao=null, openDisc=null, unlinked=null, q={disc:'',num:'',a:0,e:0};
 const PARES=[['Legislação Estadual','Direito Constitucional'],['Noções de Informática','Execução Penal'],['Língua Portuguesa','Direito Penal'],['Legislação Especial','Direito Administrativo'],['Ética no Serviço Público','Direito Processual Penal'],['Noções de Direitos Humanos e Participação Social','Atualidades']];
 const CAVEIRA={'Língua Portuguesa':4899,'Ética no Serviço Público':15444,'Legislação Estadual':21769,'Noções de Informática':3989,'Atualidades':8054,'Direito Administrativo':1,'Direito Constitucional':1010,'Direito Penal':1490,'Direito Processual Penal':2373,'Legislação Especial':17254,'Execução Penal':17642,'Noções de Direitos Humanos e Participação Social':13781};
 const ASSUNTOS={
@@ -121,7 +134,7 @@ function mostrarDeslogar(v){const b=$('#btn-deslogar');if(b)b.style.display=v?'b
 async function deslogar(){if(!confirm('Deslogar deste aparelho? Seu progresso fica salvo na sua conta — é só entrar de novo.'))return;
  try{await sb.auth.signOut()}catch(e){}
  localStorage.removeItem('curso_senha');
- $('#reader').classList.remove('open');closeSheet();pdfDoc=null;$('#timerbar').classList.remove('open');unlinked=null;tab='hoje';
+ $('#reader').classList.remove('open');closeSheet();pdfDoc=null;$('#timerbar').classList.remove('open');unlinked=null;tab='hoje';estudosSecao=null;
  D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}};
  loginScreen('Você deslogou. Entre de novo quando quiser continuar.',true)}
 function loginScreen(msg='',ok=false){$('#nav').classList.add('hide');const tb=$('#timerbar');if(tb)tb.classList.remove('open');mostrarDeslogar(false);$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
@@ -141,11 +154,35 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus 
  }catch(e){$('#app').innerHTML=`<div class="card"><p class="err">Erro ao carregar: ${esc(e.message||e)}</p>
  <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
  <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
-function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura,redacao:vRedacao,dados:vDados})[tab]()}
+const SECOES_ESTUDOS=['caderno','redacao','leitura','dados'];
+function navAtiva(){const alvo=SECOES_ESTUDOS.includes(tab)?'estudos':tab;
+ document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===alvo))}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
+function render(){({hoje:vHoje,edital:vEdital,estudos:vEstudos,caderno:vCaderno,leitura:vLeitura,redacao:vRedacao,dados:vDados})[tab]();
+ if(SECOES_ESTUDOS.includes(tab))$('#app').insertAdjacentHTML('afterbegin',seletorEstudosHTML(tab))}
 function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
-function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
+function goTab(t){if(t==='estudos'){tab='estudos';estudosSecao=null}
+ else{tab=t;if(SECOES_ESTUDOS.includes(t))estudosSecao=t}
+ navAtiva();render();window.scrollTo(0,0)}
+/* Aba Estudos: seleção + seletor interno (ícones sempre visíveis, celular inclusive) */
+function estudosOpcoes(){const cad=getCaderno(),pend=cad.filter(cadPendente).length;
+ const reds=getRedacoes(),ag=reds.filter(r=>redStatus(r)!=='corrigida').length,notas=reds.map(redNota).filter(v=>v!=null);
+ const lp=getLeituraProgresso();
+ const hojeS=getSessoes().filter(x=>{const d=sessInicio(x);return d&&diaLocal(d)===hojeStr()});
+ const soma=somarSessoes(hojeS),seq=sequenciaEstudo();
+ return[
+ {id:'caderno',ico:'📕',nome:'Caderno de erros',desc:'Questões erradas do Projeto Caveira pra revisar com repetição espaçada.',resumo:pend+' pendente'+(pend===1?'':'s')+' de '+cad.length},
+ {id:'redacao',ico:'✍️',nome:'Redação',desc:'Escreva ou envie a folha em PDF e receba a correção pelos critérios Cebraspe.',resumo:reds.length+' no histórico'+(ag?' · '+ag+' aguardando correção':'')+(notas.length?' · última nota '+notas[0].toFixed(2).replace('.',','):'')},
+ {id:'leitura',ico:'📖',nome:'Leitura',desc:'Plano de leitura DSO: continue de onde parou e bata a meta diária de páginas.',resumo:'Ciclo '+lp.ciclo_atual+' · página '+lp.ciclos[lp.ciclo_atual].pagina+' · meta '+lp.hoje.paginas+'/10 hoje'},
+ {id:'dados',ico:'📊',nome:'Dados',desc:'Tempo estudando por matéria, leitura de PDF, questões e sua sequência.',resumo:'hoje '+fmtDur(soma.total)+(seq?' · 🔥 '+seq+' dia'+(seq>1?'s':''):'')}]}
+function vEstudos(){$('#app').innerHTML=`<div class="card"><b style="font-size:20px">📚 Estudos</b>
+ <p class="muted">O que você vai fazer agora? Toque numa opção:</p>
+ <div class="estudos-grid">${estudosOpcoes().map(o=>`<button class="estudo-opcao" onclick="goTab('${o.id}')">
+ <span class="ico">${o.ico}</span><b>${o.nome}</b><span class="desc">${o.desc}</span>
+ <span class="resumo">${esc(o.resumo)}</span></button>`).join('')}</div></div>`}
+function seletorEstudosHTML(atual){const ops=[['caderno','📕','Caderno'],['redacao','✍️','Redação'],['leitura','📖','Leitura'],['dados','📊','Dados']];
+ return`<div class="seletor-estudos">${ops.map(([id,ico,nome])=>`<button class="${atual===id?'on':''}" onclick="goTab('${id}')"><span class="ico">${ico}</span>${nome}</button>`).join('')}</div>`}
 function goDisc(d){openDisc=d;goTab('edital');setTimeout(()=>{const el=document.getElementById('d-'+d);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 const DIAS_SEMANA=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 function cronogramaPadrao(){return{modo:'ciclo',ciclo:{dias:PARES.map(x=>[...x]),atual:+D.config.ciclo_par||1,fixos:{}},semana:{0:[],1:[],2:[],3:[],4:[],5:[],6:[]}}}
@@ -173,7 +210,7 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  ${bloco}</div><div class="hoje-col">
  <button class="card disc" onclick="goTab('edital')"><div class="row"><b class="grow">Edital</b><span>${pr.c}/${D.top.length} concluídos · ${pr.p}%</span><span>›</span></div>
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
- <button class="card disc" onclick="abrirCiclo(${lp.ciclo_atual})"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
+ <button class="card disc" onclick="goTab('leitura')"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
  <span class="muted">Meta diária: ${lp.hoje.paginas}/10 páginas hoje${lp.hoje.paginas>=10?' · meta batida ✓':' · faltam '+(10-lp.hoje.paginas)} — toque pra continuar ›</span></button>
  ${cadernoCard()} ${redacaoCard()} ${dadosCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
