@@ -34,7 +34,16 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #reader{position:fixed;inset:0;background:#050d1d;z-index:50;display:none;flex-direction:column}
 #reader.open{display:flex}#reader .top{padding:10px;display:flex;gap:8px;align-items:center;background:var(--navy)}
 #reader .page{flex:1;overflow:auto;text-align:center;padding:8px}canvas{max-width:100%;background:#fff;border-radius:6px}
-.err{color:#ff9c9c}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}.alt{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}.alt.sel{outline:2px solid var(--orange)}.alt.certa{background:#123d2a;color:#5eeaa0}.alt.errada{background:#4a1616;color:#ff9c9c}.enun{white-space:pre-wrap;line-height:1.55}.comen{white-space:pre-wrap;line-height:1.5;background:#0d2244;border-radius:12px;padding:12px}
+.err{color:#ff9c9c}
+#timerbar{position:fixed;left:12px;right:12px;bottom:74px;z-index:60;background:#10264a;border:1px solid var(--orange);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:836px;margin:auto}
+#timerbar.open{display:flex}#timerbar .tempo{font-size:22px;font-weight:800;color:var(--orange);font-variant-numeric:tabular-nums}
+.grafico{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:12px}
+.grafico .dia{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.grafico .col{width:100%;max-width:34px;display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;overflow:hidden;background:#0d2244}
+.grafico .rot{font-size:10px;color:var(--muted);margin-top:5px;white-space:nowrap}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.legenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#10264a;border:1px solid var(--line);border-radius:14px;padding:12px}.stat b{font-size:22px;display:block}
+.sessao input,.sessao select{padding:8px;margin:3px 0}.edrow{display:flex;gap:6px;align-items:center}.edrow input{flex:1}.small{padding:7px 10px;font-size:13px}.seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}.ok{color:#5eeaa0}.hide{display:none}.alt{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}.alt.sel{outline:2px solid var(--orange)}.alt.certa{background:#123d2a;color:#5eeaa0}.alt.errada{background:#4a1616;color:#ff9c9c}.enun{white-space:pre-wrap;line-height:1.55}.comen{white-space:pre-wrap;line-height:1.5;background:#0d2244;border-radius:12px;padding:12px}
 
 @media(min-width:1024px){
  header,main{max-width:1280px}
@@ -61,10 +70,11 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 <header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button><button id="btn-deslogar" style="display:none" onclick="deslogar()">Deslogar</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
-<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button><button data-t="redacao">Redação</button>
+<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button><button data-t="redacao">Redação</button><button data-t="dados">Dados</button>
 </nav>
+<div id="timerbar"><div class="grow"><div id="timerbar-titulo" style="font-weight:800"></div><div class="muted" id="timerbar-sub"></div></div><div class="tempo" id="timerbar-tempo">00:00</div><button class="primary" onclick="pararTimerExterno()">Parar</button><button onclick="descartarTimerExterno()" title="Descartar sem salvar">✕</button></div>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
-<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
+<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
 <div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -111,10 +121,10 @@ function mostrarDeslogar(v){const b=$('#btn-deslogar');if(b)b.style.display=v?'b
 async function deslogar(){if(!confirm('Deslogar deste aparelho? Seu progresso fica salvo na sua conta — é só entrar de novo.'))return;
  try{await sb.auth.signOut()}catch(e){}
  localStorage.removeItem('curso_senha');
- $('#reader').classList.remove('open');closeSheet();pdfDoc=null;unlinked=null;tab='hoje';
+ $('#reader').classList.remove('open');closeSheet();pdfDoc=null;$('#timerbar').classList.remove('open');unlinked=null;tab='hoje';
  D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}};
  loginScreen('Você deslogou. Entre de novo quando quiser continuar.',true)}
-function loginScreen(msg='',ok=false){$('#nav').classList.add('hide');mostrarDeslogar(false);$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
+function loginScreen(msg='',ok=false){$('#nav').classList.add('hide');const tb=$('#timerbar');if(tb)tb.classList.remove('open');mostrarDeslogar(false);$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
 ${msg?`<p class="${ok?'ok':'err'}">${esc(msg)}</p>`:''}<input id="em" type="email" placeholder="E-mail" autocomplete="username">
 <input id="pw" type="password" placeholder="Senha" autocomplete="current-password">
 <button class="primary" style="width:100%" onclick="doLogin()">Entrar</button>
@@ -127,12 +137,12 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus 
  try{D.disc=await fetchAll('disciplinas','ordem');D.top=await fetchAll('topicos','id');D.links=await fetchAll('topico_pdfs','id');
  D.leitura=await fetchAll('leitura_dias','id');D.sessoes=await fetchAll('sessoes_questoes','id');
  const cfg=await fetchAll('config');D.config={};cfg.forEach(c=>D.config[c.chave]=c.valor);
- $('#nav').classList.remove('hide');mostrarDeslogar(true);render();
+ $('#nav').classList.remove('hide');mostrarDeslogar(true);restaurarTimers();render();
  }catch(e){$('#app').innerHTML=`<div class="card"><p class="err">Erro ao carregar: ${esc(e.message||e)}</p>
  <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
  <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
-function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura,redacao:vRedacao})[tab]()}
+function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura,redacao:vRedacao,dados:vDados})[tab]()}
 function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
 function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
@@ -165,7 +175,7 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
  <button class="card disc" onclick="abrirCiclo(${lp.ciclo_atual})"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
  <span class="muted">Meta diária: ${lp.hoje.paginas}/10 páginas hoje${lp.hoje.paginas>=10?' · meta batida ✓':' · faltam '+(10-lp.hoje.paginas)} — toque pra continuar ›</span></button>
- ${cadernoCard()} ${redacaoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
+ ${cadernoCard()} ${redacaoCard()} ${dadosCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
 /* editor de cronograma */
@@ -256,7 +266,7 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  const cav=caveiraLink(t);
  $('#sheetbody').innerHTML=`<div class="row"><span class="chip ${esc(t.status)}">${esc(t.status)}</span><span class="grow"></span><button onclick="closeSheet()">✕</button></div>
  <h2>${esc(t.numero)} — ${esc(t.item)}</h2><div class="muted">${esc(t.disciplina)}</div>
- <a class="btn" href="${cav.url}" target="_blank" rel="noopener noreferrer">Questões no Caveira ↗</a>
+ <a class="btn" href="${cav.url}" target="_blank" rel="noopener noreferrer" onclick="iniciarQuestoes(${t.id})">Questões no Caveira ↗</a>
  <div class="row"><span class="muted grow">PPPE + ${esc(t.disciplina)}${cav.sub?' + assunto':''} · abre em outra aba</span></div>
  <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
  <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
@@ -480,6 +490,211 @@ async function apagarRedacao(i){const list=getRedacoes();if(!list[i])return;
  const caminho=list[i].pdf&&list[i].pdf.caminho;list.splice(i,1);
  if(await saveRedacoes(list)){if(caminho){try{await sb.storage.from('material').remove([caminho])}catch(e){}}render()}}
 
+
+/* Dados de estudo — config.dados_estudo (JSON)
+   Sessões: {id,tipo:'pdf'|'questoes'|'manual',disciplina,titulo,inicio,fim,segundos,questoes,origem}
+   Leitura tolerante a formatos antigos (array ou {sessoes:[...]}, materia/duracao/minutos). */
+let dadosPeriodo='hoje';
+function getDadosRaw(){try{return JSON.parse(D.config.dados_estudo||'null')}catch(e){return null}}
+function getSessoes(){const r=getDadosRaw();
+ if(Array.isArray(r))return r;if(r&&Array.isArray(r.sessoes))return r.sessoes;
+ if(r&&Array.isArray(r.itens))return r.itens;if(r&&Array.isArray(r.dados))return r.dados;return[]}
+async function saveSessoes(list){const raw=getDadosRaw();let valor;
+ if(raw&&!Array.isArray(raw)&&Array.isArray(raw.sessoes))valor=JSON.stringify({...raw,sessoes:list});
+ else if(raw&&!Array.isArray(raw)&&Array.isArray(raw.itens))valor=JSON.stringify({...raw,itens:list});
+ else if(raw&&!Array.isArray(raw)&&Array.isArray(raw.dados))valor=JSON.stringify({...raw,dados:list});
+ else valor=JSON.stringify(list);
+ const{error}=await sb.from('config').upsert({chave:'dados_estudo',valor});
+ if(error){alert('Não salvou os dados de estudo: '+error.message+'\n(Conta somente-leitura não grava.)');return false}
+ D.config.dados_estudo=valor;return true}
+function sessTipo(x){const t=String(x.tipo||x.categoria||'manual').toLowerCase();
+ if(/pdf|leitura|teoria/.test(t))return'pdf';if(/quest/.test(t))return'questoes';return'manual'}
+function sessSeg(x){const v=+(x.segundos??x.duracao_segundos??x.duracao_seg??x.tempo_segundos);
+ if(v>0)return Math.round(v);const m=+(x.minutos??x.duracao_minutos);if(m>0)return Math.round(m*60);
+ const d=+(x.duracao);return d>0?Math.round(d):0}
+function sessInicio(x){const v=x.inicio||x.data||x.criado_em||x.created_at||x.dia;const d=v?new Date(v):null;
+ return d&&!isNaN(d)?d:null}
+function sessDisc(x){return x.disciplina||x.materia||x['matéria']||'Sem matéria'}
+function fmtDur(seg){seg=Math.max(0,Math.round(seg||0));const h=Math.floor(seg/3600),m=Math.floor(seg%3600/60),s=seg%60;
+ if(h)return h+'h'+String(m).padStart(2,'0');if(m)return m+'min'+(s?' '+String(s).padStart(2,'0')+'s':'');return s+'s'}
+function fmtRelogio(seg){seg=Math.max(0,Math.floor(seg||0));const h=Math.floor(seg/3600),m=Math.floor(seg%3600/60),s=seg%60;
+ return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+function diaLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function sessoesPeriodo(){const agora=new Date();let corte=null;
+ if(dadosPeriodo==='hoje')corte=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate());
+ else if(dadosPeriodo==='7'||dadosPeriodo==='30'){corte=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate()-(+dadosPeriodo-1))}
+ return getSessoes().filter(x=>{const d=sessInicio(x);return d&&(!corte||d>=corte)})}
+function somarSessoes(list){const r={total:0,pdf:0,questoes:0,manual:0,questoesRevisadas:0};
+ list.forEach(x=>{const seg=sessSeg(x),t=sessTipo(x);r.total+=seg;r[t]+=seg;
+  r.questoesRevisadas+=+(x.questoes??x.questoes_revisadas??x.qtd_questoes)||0});return r}
+function questoesRevisadasPeriodo(){let corte=null;const agora=new Date();
+ if(dadosPeriodo==='hoje')corte=diaLocal(agora);
+ else if(dadosPeriodo==='7'||dadosPeriodo==='30'){const d=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate()-(+dadosPeriodo-1));corte=diaLocal(d)}
+ let n=0;getCaderno().forEach(q=>{(Array.isArray(q.historico_revisoes)?q.historico_revisoes:[])
+  .forEach(h=>{const d=String(h.data||'').slice(0,10);if(d&&(!corte||d>=corte))n++})});return n}
+function sequenciaEstudo(){const dias=new Set(getSessoes().map(x=>{const d=sessInicio(x);return d&&sessSeg(x)>0?diaLocal(d):null}).filter(Boolean));
+ let seq=0;const d=new Date();if(!dias.has(diaLocal(d)))d.setDate(d.getDate()-1);
+ while(dias.has(diaLocal(d))){seq++;d.setDate(d.getDate()-1)}return seq}
+function dadosCard(){const hoje=getSessoes().filter(x=>{const d=sessInicio(x);return d&&diaLocal(d)===hojeStr()});
+ const s=somarSessoes(hoje),seq=sequenciaEstudo();
+ return`<button class="card disc" onclick="goTab('dados')"><div class="row"><b class="grow">📊 Dados de estudo</b>
+ <span>hoje ${fmtDur(s.total)}${seq?' · 🔥 '+seq+' dia'+(seq>1?'s':''):''}</span><span>›</span></div>
+ <span class="muted">PDF ${fmtDur(s.pdf)} · Questões ${fmtDur(s.questoes)} — tempo por matéria e gráfico ›</span></button>`}
+/* cronômetros */
+let timerExterno=null,timerPdf=null,timerTick=null;
+function lerTimerLocal(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function gravarTimerLocal(k,v){if(v)localStorage.setItem(k,JSON.stringify(v));else localStorage.removeItem(k)}
+function tickTimers(){const agora=Date.now();
+ if(timerExterno){$('#timerbar-tempo').textContent=fmtRelogio((agora-timerExterno.inicio)/1000)}
+ if(timerPdf){timerPdf.ultimo=agora;gravarTimerLocal('dados_timer_pdf',timerPdf);
+  const el=$('#rtimer');if(el)el.textContent='⏱ '+fmtRelogio((agora-timerPdf.inicio)/1000)}
+ if(!timerExterno&&!timerPdf&&timerTick){clearInterval(timerTick);timerTick=null}}
+function garantirTick(){if(!timerTick)timerTick=setInterval(tickTimers,1000);tickTimers()}
+function mostrarTimerExterno(){const bar=$('#timerbar');if(!timerExterno){bar.classList.remove('open');return}
+ $('#timerbar-titulo').textContent=(timerExterno.tipo==='questoes'?'✏️ Questões':'⏱ Cronômetro')+' · '+timerExterno.disciplina;
+ $('#timerbar-sub').textContent=timerExterno.titulo||'Contando o tempo fora da página — toque em Parar ao terminar.';
+ bar.classList.add('open');garantirTick()}
+async function registrarSessao(t){const fim=Date.now(),seg=Math.round((fim-t.inicio)/1000);
+ if(seg<3)return true;
+ const sessao={id:'est-'+t.inicio+'-'+Math.random().toString(36).slice(2,7),tipo:t.tipo,
+  disciplina:t.disciplina||'Sem matéria',titulo:t.titulo||'',inicio:new Date(t.inicio).toISOString(),
+  fim:new Date(fim).toISOString(),segundos:seg,questoes:+(t.questoes)||0,origem:t.origem||'automatico'};
+ if(t.topico_id)sessao.topico_id=t.topico_id;
+ return saveSessoes([sessao,...getSessoes()])}
+function iniciarQuestoes(topicId){const t=D.top.find(x=>x.id===topicId);if(!t)return;
+ if(timerExterno&&timerExterno.tipo==='questoes'&&timerExterno.topico_id===topicId){mostrarTimerExterno();return}
+ if(timerExterno&&!confirm('Já há um cronômetro rodando ('+timerExterno.disciplina+'). Parar ele e começar o de questões?'))return;
+ if(timerExterno)pararTimerExterno(true);
+ timerExterno={tipo:'questoes',disciplina:t.disciplina,titulo:t.numero+' — '+t.item,topico_id:t.id,inicio:Date.now(),origem:'automatico'};
+ gravarTimerLocal('dados_timer_externo',timerExterno);mostrarTimerExterno()}
+async function pararTimerExterno(silencioso){if(!timerExterno)return;const t=timerExterno;
+ timerExterno=null;gravarTimerLocal('dados_timer_externo',null);mostrarTimerExterno();
+ const ok=await registrarSessao(t);
+ if(ok&&!silencioso){if(tab==='dados'||tab==='hoje')render();
+  alert('⏱ '+(t.tipo==='questoes'?'Questões':'Estudo')+' de '+t.disciplina+': '+fmtDur((Date.now()-t.inicio)/1000)+' salvo nos Dados de estudo.')}}
+function descartarTimerExterno(){if(!timerExterno)return;
+ if(!confirm('Descartar este cronômetro sem salvar?'))return;
+ timerExterno=null;gravarTimerLocal('dados_timer_externo',null);mostrarTimerExterno();if(tab==='dados')render()}
+function iniciarTimerPdf(caminho,titulo,topicId,ciclo){if(timerPdf){const antigo=timerPdf;timerPdf=null;registrarSessao(antigo)}let disciplina='Leitura';
+ const t=topicId?D.top.find(x=>x.id===topicId):null;
+ if(t)disciplina=t.disciplina;
+ else if(ciclo)disciplina='Plano de leitura';
+ else disciplina=FOLDER2DISC[String(caminho).split('/')[0]]||'Leitura';
+ timerPdf={tipo:'pdf',disciplina,titulo,topico_id:topicId||null,inicio:Date.now(),ultimo:Date.now(),origem:'automatico'};
+ gravarTimerLocal('dados_timer_pdf',timerPdf);garantirTick()}
+async function pararTimerPdf(){if(!timerPdf)return;const t=timerPdf;timerPdf=null;
+ gravarTimerLocal('dados_timer_pdf',null);await registrarSessao(t)}
+async function restaurarTimers(){timerExterno=lerTimerLocal('dados_timer_externo');
+ if(timerExterno&&timerExterno.inicio)mostrarTimerExterno();else timerExterno=null;
+ const tp=lerTimerLocal('dados_timer_pdf');
+ if(tp&&tp.inicio&&!timerPdf){gravarTimerLocal('dados_timer_pdf',null);
+  const fim=tp.ultimo||tp.inicio;
+  if(fim-tp.inicio>=3000){const sessao={id:'est-'+tp.inicio+'-pdf',tipo:'pdf',disciplina:tp.disciplina||'Leitura',
+   titulo:tp.titulo||'',inicio:new Date(tp.inicio).toISOString(),fim:new Date(fim).toISOString(),
+   segundos:Math.round((fim-tp.inicio)/1000),questoes:0,origem:'automatico'};
+   if(tp.topico_id)sessao.topico_id=tp.topico_id;
+   await saveSessoes([sessao,...getSessoes()]);if(tab==='dados'||tab==='hoje')render()}}}
+function iniciarManual(){const disc=($('#dados-manual-disc').value||'').trim()||'Estudo livre';
+ const tipo=$('#dados-manual-tipo').value;
+ if(timerExterno&&!confirm('Já há um cronômetro rodando. Parar ele e começar outro?'))return;
+ if(timerExterno)pararTimerExterno(true);
+ timerExterno={tipo,disciplina:disc,titulo:'Cronômetro manual',inicio:Date.now(),origem:'cronometro'};
+ gravarTimerLocal('dados_timer_externo',timerExterno);mostrarTimerExterno();render()}
+async function lancarManual(){const disc=($('#lanc-disc').value||'').trim();
+ const minutos=+$('#lanc-min').value,data=$('#lanc-data').value||hojeStr();
+ if(!disc)return alert('Informe a matéria.');
+ if(!(minutos>0))return alert('Informe os minutos estudados.');
+ const inicio=new Date(data+'T12:00:00');
+ const sessao={id:'est-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),tipo:$('#lanc-tipo').value,
+  disciplina:disc,titulo:($('#lanc-titulo').value||'').trim(),inicio:inicio.toISOString(),
+  fim:new Date(inicio.getTime()+minutos*60000).toISOString(),segundos:Math.round(minutos*60),
+  questoes:+$('#lanc-questoes').value||0,origem:'manual'};
+ if(await saveSessoes([sessao,...getSessoes()])){render();alert('Lançamento salvo: '+fmtDur(sessao.segundos)+' de '+disc+'.')}}
+async function salvarSessaoEditada(i){const list=getSessoes(),x=list[i];if(!x)return;
+ const minutos=+document.getElementById('sess-min-'+i).value;
+ if(!(minutos>0))return alert('Informe os minutos.');
+ x.disciplina=document.getElementById('sess-disc-'+i).value.trim()||sessDisc(x);
+ if(x.materia&&!x.disciplina)x.materia=x.disciplina;
+ x.tipo=document.getElementById('sess-tipo-'+i).value;
+ x.segundos=Math.round(minutos*60);delete x.minutos;delete x.duracao;delete x.duracao_segundos;
+ x.questoes=+document.getElementById('sess-q-'+i).value||0;
+ if(await saveSessoes(list))render()}
+async function apagarSessao(i){const list=getSessoes();if(!list[i])return;
+ if(!confirm('Apagar esta sessão de estudo?'))return;list.splice(i,1);
+ if(await saveSessoes(list))render()}
+function vDados(){const list=sessoesPeriodo(),s=somarSessoes(list);
+ const revisadas=s.questoesRevisadas+questoesRevisadasPeriodo(),seq=sequenciaEstudo();
+ const porDisc={};list.forEach(x=>{const d=sessDisc(x);porDisc[d]=porDisc[d]||{total:0,pdf:0,questoes:0,manual:0};
+  const seg=sessSeg(x);porDisc[d].total+=seg;porDisc[d][sessTipo(x)]+=seg});
+ const discsOrd=Object.entries(porDisc).sort((a,b)=>b[1].total-a[1].total);
+ const maxDisc=discsOrd.length?discsOrd[0][1].total:1;
+ const dias=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);
+  dias.push({data:diaLocal(d),rot:String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'),pdf:0,questoes:0,manual:0,total:0})}
+ const porDia=Object.fromEntries(dias.map(d=>[d.data,d]));
+ getSessoes().forEach(x=>{const ini=sessInicio(x);if(!ini)return;const d=porDia[diaLocal(ini)];
+  if(d){const seg=sessSeg(x);d[sessTipo(x)]+=seg;d.total+=seg}});
+ const maxDia=Math.max(60,...dias.map(d=>d.total));
+ const recentes=getSessoes().map((x,i)=>({x,i})).sort((a,b)=>(sessInicio(b.x)||0)-(sessInicio(a.x)||0)).slice(0,20);
+ const nomesDisc=[...new Set([...D.top.map(t=>t.disciplina),'Plano de leitura','Estudo livre'])];
+ const rotTipo={pdf:'📄 PDF',questoes:'✏️ Questões',manual:'⏱ Manual'};
+ const periodos=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['tudo','Tudo']];
+ $('#app').innerHTML=`<div class="card"><div class="row"><b class="grow">📊 Dados de estudo</b>
+ ${seq?`<span class="chip sem">🔥 sequência de ${seq} dia${seq>1?'s':''}</span>`:''}</div>
+ <p class="muted">O tempo de leitura conta sozinho ao abrir um PDF (fecha o leitor, salva). Ao tocar em “Questões no Caveira”, o cronômetro de questões começa e fica na barra flutuante — mesmo recarregando a página — até você tocar em <b>Parar</b>.</p>
+ <div class="seg">${periodos.map(([v,r])=>`<button class="${dadosPeriodo===v?'on':''}" onclick="dadosPeriodo='${v}';render()">${r}</button>`).join('')}</div>
+ <div class="statgrid" style="margin-top:12px">
+ <div class="stat"><span class="muted">Tempo total</span><b>${fmtDur(s.total)}</b></div>
+ <div class="stat"><span class="muted">📄 Lendo PDF</span><b>${fmtDur(s.pdf)}</b></div>
+ <div class="stat"><span class="muted">✏️ Questões</span><b>${fmtDur(s.questoes)}</b></div>
+ <div class="stat"><span class="muted">Questões revisadas</span><b>${revisadas}</b></div>
+ <div class="stat"><span class="muted">Sessões</span><b>${list.length}</b></div>
+ <div class="stat"><span class="muted">Sequência</span><b>${seq} dia${seq===1?'':'s'}</b></div></div></div>
+ <div class="card"><b>Tempo por matéria</b>
+ ${discsOrd.length?discsOrd.map(([d,v])=>`<div style="margin-top:10px"><div class="row"><b class="grow">${esc(d)}</b><span>${fmtDur(v.total)}</span></div>
+ <div class="bar" style="margin:5px 0"><i style="width:${Math.max(2,Math.round(v.total/maxDisc*100))}%"></i></div>
+ <span class="muted">PDF ${fmtDur(v.pdf)} · Questões ${fmtDur(v.questoes)}${v.manual?' · Manual '+fmtDur(v.manual):''}</span></div>`).join('')
+ :'<p class="muted">Nenhuma sessão neste período ainda. Abra um PDF ou toque em Questões no Caveira que o tempo começa a contar.</p>'}</div>
+ <div class="card"><b>Últimos 14 dias</b>
+ <div class="grafico">${dias.map(d=>`<div class="dia" title="${d.rot}: ${fmtDur(d.total)} (PDF ${fmtDur(d.pdf)}, questões ${fmtDur(d.questoes)})">
+ <span class="muted" style="font-size:10px">${d.total?fmtDur(d.total):''}</span>
+ <div class="col" style="height:${Math.max(d.total?6:2,Math.round(d.total/maxDia*104))}px">
+ ${d.pdf?`<div style="background:var(--orange);height:${Math.round(d.pdf/d.total*100)}%"></div>`:''}
+ ${d.questoes?`<div style="background:var(--blue);height:${Math.round(d.questoes/d.total*100)}%"></div>`:''}
+ ${d.manual?`<div style="background:var(--green);height:${Math.round(d.manual/d.total*100)}%"></div>`:''}</div>
+ <span class="rot">${d.rot}</span></div>`).join('')}</div>
+ <div class="legenda" style="margin-top:8px"><span><i style="background:var(--orange)"></i>PDF</span>
+ <span><i style="background:var(--blue)"></i>Questões</span><span><i style="background:var(--green)"></i>Manual</span></div></div>
+ <datalist id="dados-discs">${nomesDisc.map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+ <div class="card"><b>⏱ Cronômetro manual</b>
+ ${timerExterno?`<p class="muted">Rodando: <b>${esc(timerExterno.disciplina)}</b> (${rotTipo[timerExterno.tipo]||timerExterno.tipo}) — pare na barra flutuante abaixo.</p>
+ <button class="primary" onclick="pararTimerExterno()">Parar e salvar</button>`
+ :`<label>Matéria</label><input id="dados-manual-disc" list="dados-discs" placeholder="Ex.: Direito Penal">
+ <label>Tipo</label><select id="dados-manual-tipo"><option value="manual">Estudo manual</option>
+ <option value="pdf">Leitura de PDF</option><option value="questoes">Questões</option></select>
+ <button class="primary" style="width:100%" onclick="iniciarManual()">Iniciar cronômetro</button>`}</div>
+ <div class="card"><b>➕ Lançamento manual</b><p class="muted">Estudou fora do app? Lance o tempo aqui.</p>
+ <label>Data</label><input id="lanc-data" type="date" value="${hojeStr()}">
+ <label>Matéria</label><input id="lanc-disc" list="dados-discs" placeholder="Ex.: Direito Constitucional">
+ <label>Tipo</label><select id="lanc-tipo"><option value="manual">Estudo manual</option>
+ <option value="pdf">Leitura de PDF</option><option value="questoes">Questões</option></select>
+ <div class="row"><div class="grow"><label>Minutos</label><input id="lanc-min" type="number" min="1" placeholder="Ex.: 45"></div>
+ <div class="grow"><label>Questões revisadas</label><input id="lanc-questoes" type="number" min="0" value="0"></div></div>
+ <label>Observação (opcional)</label><input id="lanc-titulo" placeholder="Ex.: revisão do caderno">
+ <button class="primary" style="width:100%" onclick="lancarManual()">Salvar lançamento</button></div>
+ <div class="card"><b>Sessões recentes</b>
+ ${recentes.length?recentes.map(({x,i})=>{const ini=sessInicio(x);
+  return`<div class="sessao" style="border-top:1px solid var(--line);padding:10px 0">
+  <div class="row"><span class="chip estudando">${rotTipo[sessTipo(x)]}</span>
+  <span class="muted grow">${ini?ini.toLocaleDateString('pt-BR')+' '+ini.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${x.titulo?' · '+esc(x.titulo):''}</span>
+  <b>${fmtDur(sessSeg(x))}</b></div>
+  <div class="row"><div class="grow"><input id="sess-disc-${i}" list="dados-discs" value="${esc(sessDisc(x))}"></div>
+  <div><select id="sess-tipo-${i}">${['pdf','questoes','manual'].map(t=>`<option value="${t}" ${sessTipo(x)===t?'selected':''}>${rotTipo[t]}</option>`).join('')}</select></div></div>
+  <div class="row"><div class="grow"><label>Minutos</label><input id="sess-min-${i}" type="number" min="1" value="${Math.max(1,Math.round(sessSeg(x)/60))}"></div>
+  <div class="grow"><label>Questões</label><input id="sess-q-${i}" type="number" min="0" value="${+(x.questoes??x.questoes_revisadas)||0}"></div>
+  <button class="blue small" onclick="salvarSessaoEditada(${i})">Salvar</button>
+  <button class="small" onclick="apagarSessao(${i})">Apagar</button></div></div>`}).join('')
+ :'<p class="muted">Nenhuma sessão registrada ainda.</p>'}</div>`}
+
 /* leitura v2: ciclos + progresso por página (config.leitura_progresso) */
 const LEITURA_TOTAIS={1:365,2:217};
 function hojeStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -547,7 +762,7 @@ async function pedirVincularSenhaPdf(){const atual=senhaPdfVinculada();
   :'Senha salva só neste aparelho (esta conta não tem permissão de escrita na config).')}
 /* leitor */
 let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false,readerCiclo=null;
-async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;
+async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;iniciarTimerPdf(caminho,titulo,topicId,ciclo);
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
  $('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';$('#rcanvas').width=0;
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
@@ -564,7 +779,7 @@ async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=cic
     await vincularSenhaPdf(pw.trim());erroSenha=null}
    catch(e){if(e.name!=='PasswordException')throw e;erroSenha=e;alert('Essa senha não abriu o PDF. Confere e tenta de novo.')}}
   pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
- }catch(e){$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
+ }catch(e){pararTimerPdf();$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
 async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
  try{const page=await pdfDoc.getPage(pdfPage);const vp0=page.getViewport({scale:1});
   const scale=Math.min(2.2,($('#reader .page').clientWidth-16)/vp0.width);const vp=page.getViewport({scale});
@@ -574,7 +789,7 @@ async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
  }finally{rendering=false}}
 $('#rprev').onclick=()=>{if(pdfPage>1){pdfPage--;renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
 $('#rnext').onclick=()=>{if(pdfPage<pdfTotal){pdfPage++;renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
-$('#rclose').onclick=()=>{$('#reader').classList.remove('open');pdfDoc=null;if(readerCiclo){readerCiclo=null;render()}};
+$('#rclose').onclick=async()=>{$('#reader').classList.remove('open');pdfDoc=null;const eraCiclo=readerCiclo;readerCiclo=null;await pararTimerPdf();if(eraCiclo||tab==='dados'||tab==='hoje')render()};
 boot();
 </script>
 <script>
