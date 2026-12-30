@@ -17,7 +17,7 @@ main{max-width:860px;margin:auto;padding:10px 14px 96px}
 button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--navy2);color:var(--text);cursor:pointer}
 button:active{transform:scale(.98)}.primary{background:var(--orange);color:#1a0e00;font-weight:700}
 .green{background:#123d2a;color:#5eeaa0;font-weight:700}.blue{background:#123a63;color:#7cc4ff;font-weight:700}
-input,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d2244;color:var(--text);font:inherit;margin:6px 0}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d2244;color:var(--text);font:inherit;margin:6px 0}textarea{resize:vertical;line-height:1.55}label{font-size:13px;color:var(--muted);font-weight:700}.warn{color:#ffb26b}.redtable{width:100%;border-collapse:collapse;font-size:13px}.redtable td,.redtable th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}details summary{cursor:pointer}
 nav{position:fixed;left:0;right:0;bottom:0;background:rgba(8,22,48,.97);border-top:1px solid var(--line);display:flex;z-index:30}
 nav button{flex:1;background:none;border-radius:0;padding:13px 4px;color:var(--muted);font-size:13px}
 nav button.on{color:var(--orange);font-weight:800}
@@ -61,7 +61,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 <header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button><button id="btn-deslogar" style="display:none" onclick="deslogar()">Deslogar</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
-<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button>
+<button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button><button data-t="redacao">Redação</button>
 </nav>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
 <div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
@@ -132,7 +132,7 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus 
  <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
  <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));render()});
-function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura})[tab]()}
+function render(){({hoje:vHoje,edital:vEdital,caderno:vCaderno,leitura:vLeitura,redacao:vRedacao})[tab]()}
 function topicosDe(d){return D.top.filter(t=>t.disciplina===d)}
 function progresso(ts){const c=ts.filter(t=>t.status==='concluido').length;return{c,p:ts.length?Math.round(c/ts.length*100):0}}
 function goTab(t){tab=t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));render();window.scrollTo(0,0)}
@@ -165,7 +165,7 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  <div class="bar" style="margin-top:8px"><i style="width:${pr.p}%"></i></div></button>
  <button class="card disc" onclick="abrirCiclo(${lp.ciclo_atual})"><div class="muted">📖 Leitura · Ciclo ${lp.ciclo_atual}</div><h3>Continuar na página ${lp.ciclos[lp.ciclo_atual].pagina}</h3>
  <span class="muted">Meta diária: ${lp.hoje.paginas}/10 páginas hoje${lp.hoje.paginas>=10?' · meta batida ✓':' · faltam '+(10-lp.hoje.paginas)} — toque pra continuar ›</span></button>
- ${cadernoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
+ ${cadernoCard()} ${redacaoCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  c.ciclo.atual=(c.ciclo.atual||1)%n+1;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
 /* editor de cronograma */
@@ -330,6 +330,89 @@ async function cadRevisar(i,acertou){const list=getCaderno();const q=list[i];if(
  if(await saveCaderno(list)){const id=cadId(q,i);delete cadShow[id];delete cadSel[id];render();
   alert(acertou?`Boa! Próxima revisão em ${dias} dia${dias>1?'s':''} (${proxStr.split('-').reverse().join('/')}).`
    :`Sem problema — ela volta amanhã pra você tentar de novo.`)}}
+
+/* Redação Cebraspe/PPPE — histórico em config.redacoes (JSON).
+   Correção por IA não roda no site estático (sem chave secreta no código):
+   a redação é salva como "aguardando correção" e o resultado é gravado
+   no Supabase depois, aparecendo aqui no histórico. */
+function getRedacoes(){try{const r=JSON.parse(D.config.redacoes||'null');
+ if(Array.isArray(r))return r;if(r&&Array.isArray(r.redacoes))return r.redacoes;if(r&&Array.isArray(r.itens))return r.itens}catch(e){}return[]}
+async function saveRedacoes(list){let raw=null;try{raw=JSON.parse(D.config.redacoes||'null')}catch(e){}
+ let valor;if(raw&&!Array.isArray(raw)&&Array.isArray(raw.redacoes))valor=JSON.stringify({...raw,redacoes:list});
+ else if(raw&&!Array.isArray(raw)&&Array.isArray(raw.itens))valor=JSON.stringify({...raw,itens:list});
+ else valor=JSON.stringify(list);
+ const{error}=await sb.from('config').upsert({chave:'redacoes',valor});
+ if(error){alert('Não salvou: '+error.message+'\n(Conta somente-leitura não grava redação.)');return false}
+ D.config.redacoes=valor;return true}
+function linhasEstimadas(texto){const t=String(texto||'').trim();if(!t)return 0;
+ return t.split(/\n+/).reduce((s,par)=>s+Math.max(1,Math.ceil(par.trim().length/60)),0)}
+function redStatus(r){const c=r.correcao||r.resultado||null;
+ if(c&&(c.npd!=null||c.NPD!=null||c.nota_final!=null))return'corrigida';
+ return String(r.status||'aguardando_correcao')}
+function redNota(r){const c=r.correcao||r.resultado||{};const v=c.npd??c.NPD??c.nota_final??r.npd??r.nota;
+ return v==null?null:+v}
+function redacaoCard(){const list=getRedacoes();const ag=list.filter(r=>redStatus(r)!=='corrigida').length;
+ const notas=list.map(redNota).filter(v=>v!=null);
+ return`<button class="card disc" onclick="goTab('redacao')"><div class="row"><b class="grow">✍️ Redação</b>
+ <span>${list.length} no histórico${ag?` · ${ag} aguardando correção`:''}${notas.length?` · última nota ${notas[0].toFixed(2).replace('.',',')}`:''}</span><span>›</span></div>
+ <span class="muted">Cebraspe/PPPE: até 30 linhas, vale 10, mínimo 5 — toque pra escrever ›</span></button>`}
+function avisoLinhas(n){if(!n)return'Escreva o texto: a estimativa usa ~60 caracteres por linha manuscrita.';
+ if(n<30)return`⚠️ ${n} linhas estimadas — abaixo de 30. Mire 27–30: texto curto tende a desenvolver menos e cada erro pesa mais (desconto 2×NE÷TL).`;
+ if(n>30)return`⚠️ ${n} linhas estimadas — acima de 30! Na prova, o que passar da linha 30 é desconsiderado. Corte ${n-30} linha(s).`;
+ return'✓ 30 linhas estimadas — no limite da prova.'}
+function atualizarContador(){const el=$('#red-texto');if(!el)return;const n=linhasEstimadas(el.value);
+ const c=$('#red-contador');c.textContent=avisoLinhas(n);
+ c.className=n===30?'ok':(n?'warn':'muted');
+ $('#red-chars').textContent=el.value.trim()?el.value.trim().length+' caracteres':'';
+ const b=$('#red-salvar');if(b)b.disabled=!el.value.trim()||!$('#red-tema').value.trim()}
+function vRedacao(){const list=getRedacoes();
+ $('#app').innerHTML=`<div class="card"><b>✍️ Nova redação</b>
+ <p class="muted">Critérios Cebraspe/PPPE: texto dissertativo de até 30 linhas sobre atualidade (segurança prisional e direitos humanos), vale <b>10</b>, mínimo <b>5</b> pra não eliminar. Nota: <b>NPD = NC − 2×NE÷TL</b> — conteúdo (apresentação/estrutura + desenvolvimento dos aspectos, conceito 0–4 por quesito) menos os erros de grafia, morfossintaxe e propriedade vocabular.</p>
+ <label>Tema</label><input id="red-tema" placeholder="Ex.: A garantia dos direitos humanos no sistema prisional brasileiro" oninput="atualizarContador()">
+ <label>Comando / aspectos a abordar (um por linha, se houver)</label>
+ <textarea id="red-comando" rows="3" placeholder="Ex.:&#10;1. Cumprimento da pena e ressocialização&#10;2. Respeito aos direitos humanos de detentos e egressos"></textarea>
+ <label>Texto</label>
+ <textarea id="red-texto" rows="16" placeholder="Escreva sua redação aqui, separando os parágrafos com uma linha em branco…" oninput="atualizarContador()"></textarea>
+ <div class="row"><span id="red-contador" class="muted grow"></span><span id="red-chars" class="muted"></span></div>
+ <button id="red-salvar" class="primary" style="width:100%;margin-top:10px" disabled onclick="salvarRedacao()">Salvar e pedir correção</button>
+ <p class="muted">Ao salvar, ela fica <b>aguardando correção</b>: a correção pelos critérios da banca é feita fora do site e o resultado (quesitos, erros listados e nota) aparece aqui no histórico. Não assine o texto — na prova, identificação anula a discursiva.</p></div>
+ <div class="card"><b>Histórico (${list.length})</b>
+ ${list.length?list.map((r,i)=>redacaoItem(r,i)).join(''):'<p class="muted">Nenhuma redação ainda. Escreva a primeira acima.</p>'}</div>`;
+ atualizarContador()}
+function fmtData(r){const d=r.data||r.criado_em||r.created_at||'';if(!d)return'';
+ const dt=new Date(d);return isNaN(dt)?String(d):dt.toLocaleDateString('pt-BR')}
+function redacaoItem(r,i){const st=redStatus(r),nota=redNota(r),c=r.correcao||r.resultado||{};
+ const tl=c.tl??c.TL??r.linhas_estimadas??r.tl??linhasEstimadas(r.texto);
+ const quesitos=c.quesitos||c.aspectos||[];const erros=c.erros||c.ne_lista||[];
+ const lista=(arr)=>Array.isArray(arr)&&arr.length?`<ul>${arr.map(x=>`<li>${esc(typeof x==='string'?x:(x.texto||JSON.stringify(x)))}</li>`).join('')}</ul>`:'';
+ return`<div class="card" style="background:#10264a"><div class="row"><b class="grow">${esc(r.tema||'Sem tema')}</b>
+ ${st==='corrigida'?`<span class="chip ${nota>=5?'concluido':'sem'}">NPD ${nota!=null?nota.toFixed(2).replace('.',','):'—'}${nota!=null?(nota>=5?' · ≥5 ✓':' · abaixo de 5 ✗'):''}</span>`
+ :'<span class="chip sem">aguardando correção</span>'}</div>
+ <div class="muted">${fmtData(r)}${tl?` · TL ${tl} linhas`:''}${c.nc!=null||c.NC!=null?` · NC ${(+((c.nc??c.NC))).toFixed(2).replace('.',',')}`:''}${c.ne!=null||c.NE!=null?` · NE ${c.ne??c.NE}`:''}</div>
+ ${r.comando?`<p class="muted" style="white-space:pre-wrap">Comando: ${esc(r.comando)}</p>`:''}
+ ${quesitos.length?`<table class="redtable"><tr><th>Quesito</th><th>Conceito</th><th>Pontos</th></tr>
+  ${quesitos.map(q=>`<tr><td>${esc(q.nome||q.quesito||q.aspecto||'')}${q.justificativa?`<div class="muted">${esc(q.justificativa)}</div>`:''}</td>
+  <td>${q.conceito!=null?esc(q.conceito)+' / 4':'—'}</td><td>${q.pontos!=null?esc(q.pontos):'—'}${q.max!=null||q.peso!=null?' / '+esc(q.max??q.peso):''}</td></tr>`).join('')}</table>`:''}
+ ${erros.length?`<details><summary><b>Erros contados no NE (${erros.length})</b></summary><ol>
+  ${erros.map(e=>`<li>${typeof e==='string'?esc(e):`<b>${esc(e.trecho||'')}</b>${e.tipo?` <span class="chip">${esc(e.tipo)}</span>`:''}${e.correcao?` → ${esc(e.correcao)}`:''}${e.explicacao?`<div class="muted">${esc(e.explicacao)}</div>`:''}`}</li>`).join('')}</ol></details>`:''}
+ ${c.pontos_fortes?`<b>Pontos fortes</b>${lista(c.pontos_fortes)}`:''}
+ ${c.prioridades||c.correcoes_prioritarias?`<b>Correções prioritárias</b>${lista(c.prioridades||c.correcoes_prioritarias)}`:''}
+ ${c.reescrita||c.paragrafo_modelo?`<b>Parágrafo-modelo</b><p class="comen">${esc(c.reescrita||c.paragrafo_modelo)}</p>`:''}
+ ${c.observacoes||c.comentario?`<p class="muted" style="white-space:pre-wrap">${esc(c.observacoes||c.comentario)}</p>`:''}
+ <details><summary class="muted">Ver texto</summary><p class="enun">${esc(r.texto||'')}</p></details>
+ <button class="small" style="margin-top:8px" onclick="apagarRedacao(${i})">Apagar</button></div>`}
+async function salvarRedacao(){const tema=$('#red-tema').value.trim(),comando=$('#red-comando').value.trim(),texto=$('#red-texto').value.trim();
+ if(!tema||!texto)return alert('Preencha o tema e o texto.');
+ const tl=linhasEstimadas(texto);
+ if(tl>30&&!confirm(`Texto com ${tl} linhas estimadas: na prova, além da linha 30 é desconsiderado. Salvar mesmo assim?`))return;
+ const item={id:'red-'+Date.now(),data:new Date().toISOString(),tema,comando,texto,
+  linhas_estimadas:tl,status:'aguardando_correcao',correcao:null};
+ const list=[item,...getRedacoes()];
+ if(await saveRedacoes(list)){render();alert('Redação salva e aguardando correção. O resultado aparece aqui no histórico.')}}
+async function apagarRedacao(i){const list=getRedacoes();if(!list[i])return;
+ if(!confirm('Apagar esta redação do histórico?'))return;
+ list.splice(i,1);if(await saveRedacoes(list))render()}
+
 /* leitura v2: ciclos + progresso por página (config.leitura_progresso) */
 const LEITURA_TOTAIS={1:365,2:217};
 function hojeStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
