@@ -31,6 +31,7 @@ main{max-width:980px;margin:0 auto;padding:14px 14px 60px}
 .disc{width:100%;text-align:left;margin:8px 0 0}
 .bar{height:6px;background:#0a1a33;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
 .topic{padding:12px}.topic b.num{color:var(--orange)}
+.card.aberto-agora{border:2px solid var(--orange);background:linear-gradient(135deg,#3a2410,#132a4d)}
 .pdfrow{display:flex;gap:8px;align-items:center;background:#0e2242;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 .pdfrow .nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .hide{display:none!important}
@@ -144,6 +145,24 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let sb=null,D={disc:[],top:[],links:[],config:{}},openDisc=null,openTopicId=null,busca='';
 let ANOT={v:1,cadernos:{}};
+let pdfAberto=null; /* config.pdf_aberto gravado pelo Meus Estudos */
+function lerPdfAberto(){try{const a=JSON.parse(D.config.pdf_aberto||'null');
+  if(!a||a.fechadoEm||!a.caminho)return null;
+  const upd=Date.parse(a.atualizadoEm||a.abertoEm||'');
+  if(!upd||Date.now()-upd>10*60*1000)return null; /* heartbeat de 5 min: >10 min = não está mais aberto */
+  return a}catch(e){return null}}
+function topicoDoPdfAberto(){if(!pdfAberto)return null;
+ let t=D.top.find(x=>x.disciplina===pdfAberto.disciplina&&String(x.numero)===String(pdfAberto.numero));
+ if(!t){const l=D.links.find(x=>x.caminho===pdfAberto.caminho);
+  if(l)t=D.top.find(x=>x.disciplina===l.disciplina&&String(x.numero)===String(l.numero))}
+ return t||null}
+async function abrirCadernoPdfAberto(){const t=topicoDoPdfAberto();if(!t)return;
+ await abrirCaderno(t.id);
+ const c=cadernoDe(t.id);if(!c)return;
+ let idx=c.paginas.findIndex(pg=>pg.pdf&&pg.pdf.caminho===pdfAberto.caminho&&+pg.pdf.pagina===+(pdfAberto.pagina||1));
+ if(idx<0)idx=c.paginas.findIndex(pg=>pg.pdf&&pg.pdf.caminho===pdfAberto.caminho);
+ if(idx>0)irPagina(idx);
+ toast('📖 Caderno do PDF aberto no Meus Estudos')}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function fmtNome(p){return decodeURIComponent((p.nome||p.caminho.split('/').pop()).replace(/\.pdf$/i,'').replace(/_/g,' '))}
 function natural(a,b){const n=s=>{const m=String(s).match(/aula[ _-]*(\d+)/i)||String(s).match(/^(\d+)/);return m?+m[1]:1e9};return n(a.nome||a.caminho)-n(b.nome||b.caminho)||String(a.nome).localeCompare(String(b.nome),'pt',{numeric:true})}
@@ -174,9 +193,11 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando tópi
   D.disc=await fetchAll('disciplinas','ordem');D.top=await fetchAll('topicos','id');D.links=await fetchAll('topico_pdfs','id');
   const cfg=await fetchAll('config');D.config={};cfg.forEach(c=>D.config[c.chave]=c.valor);
   try{const a=JSON.parse(D.config.anotacoes||'null');if(a&&a.cadernos)ANOT=a}catch(e){}
+  pdfAberto=lerPdfAberto();
   $('#btn-sair').classList.remove('hide');renderHome();
   const tid=new URLSearchParams(location.search).get('topico');
   if(tid&&D.top.some(t=>String(t.id)===String(tid)))abrirCaderno(+tid);
+  else if(pdfAberto&&topicoDoPdfAberto())abrirCadernoPdfAberto();
  }catch(e){$('#app').innerHTML=`<div class="card"><p class="err">Erro ao carregar: ${esc(e.message||e)}</p>
   <button class="primary" onclick="loadAll()">Tentar de novo</button>
   <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
@@ -216,7 +237,13 @@ function renderHome(){
     <div class="bar" style="margin-top:8px"><i style="width:${ts.length?Math.round(concl/ts.length*100):0}%"></i></div></button>
    <div class="${openDisc===d?'':'hide'}">${openDisc===d?ts.map(topicCard).join(''):''}</div>`}).join('');
  }
- $('#app').innerHTML=`
+ const tAberto=topicoDoPdfAberto();
+ const cardAberto=(pdfAberto&&tAberto)?`<div class="card aberto-agora">
+  <b style="font-size:17px">📖 Aberto agora no Meus Estudos</b>
+  <p class="muted" style="margin:6px 0"><b>${esc(pdfAberto.nome||pdfAberto.caminho.split('/').pop())}</b><br>
+  ${esc(pdfAberto.disciplina||tAberto.disciplina)} · ${esc(pdfAberto.numero??tAberto.numero)} — ${esc(pdfAberto.item||tAberto.item)} · página ${esc(pdfAberto.pagina||1)}</p>
+  <button class="primary" onclick="abrirCadernoPdfAberto()">📝 Abrir anotações deste PDF</button></div>`:'';
+ $('#app').innerHTML=`${cardAberto}
  <div class="card"><b style="font-size:18px">✍️ Escreva no tablet, por tópico</b>
  <p class="muted">Cada tópico do edital tem seu caderno ao lado dos PDFs. Caneta, marcador, laço pra mover/apagar, foto e página de PDF como fundo. Pinça com dois dedos dá zoom; <b>dois toques com dois dedos desfazem</b> a última ação.</p>
  <p class="muted">${totalCadernos} caderno(s) com anotação · ${D.top.length} tópicos · <a href="../" style="color:var(--orange)">abrir Meus Estudos PPPE</a></p>
