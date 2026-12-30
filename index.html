@@ -110,6 +110,7 @@ function saveKey(){const v=$('#ck').value.trim();if(!v.startsWith('sb_publishabl
 function mostrarDeslogar(v){const b=$('#btn-deslogar');if(b)b.style.display=v?'block':'none'}
 async function deslogar(){if(!confirm('Deslogar deste aparelho? Seu progresso fica salvo na sua conta — é só entrar de novo.'))return;
  try{await sb.auth.signOut()}catch(e){}
+ localStorage.removeItem('curso_senha');
  $('#reader').classList.remove('open');closeSheet();pdfDoc=null;unlinked=null;tab='hoje';
  D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}};
  loginScreen('Você deslogou. Entre de novo quando quiser continuar.',true)}
