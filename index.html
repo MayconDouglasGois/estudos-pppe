@@ -40,8 +40,12 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
  header,main{max-width:1280px}
  header{padding:22px 28px 6px}main{padding:8px 28px 84px}
  h1{font-size:28px}
- .hoje-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+ .hoje-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+ .hoje-col{display:flex;flex-direction:column;height:100%;min-height:calc(100dvh - 178px);background:rgba(13,34,68,.55);border:1px solid var(--line);border-radius:20px;padding:16px}
  .hoje-col .card{margin:8px 0}
+ .hoje-col>.card:last-child{flex:1}
+ .hoje-col>.card{display:flex;flex-direction:column}
+ .hoje-col>.card .primary{margin-top:auto;align-self:flex-start}
  .hoje-col .materia{font-size:22px;padding:16px}
  nav{justify-content:center}nav button{flex:0 1 220px;padding:15px 4px;font-size:15px}
  #lista{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;align-items:start}
