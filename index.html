@@ -38,7 +38,14 @@ nav button.on{color:var(--orange);font-weight:800}
 .bar{height:8px;background:#0d2244;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}.muted{color:var(--muted);font-size:13px}
 .topic{width:100%;text-align:left;display:block;margin:7px 0}.click{cursor:pointer}.materia{width:100%;text-align:left;display:block;background:#10264a;margin:7px 0;font-size:20px;font-weight:800}.materia small{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-top:3px}.mat-wrap{margin:7px 0}.mat-wrap .materia{margin:0}.primary:disabled{background:#2f5688;color:#dbe9fb;cursor:not-allowed;opacity:1}.primary:disabled:active{transform:none}.ciclo-dots{display:flex;gap:8px;align-items:center;margin:10px 0 4px}.ciclo-dots .dot{flex:1;height:16px;border-radius:99px;background:#2f5688;display:inline-block}.ciclo-dots .dot.on{background:var(--orange)}.ciclo-dots .dot.done{background:#3a7bd5}.mat-acoes{display:flex;gap:10px;margin-top:10px}.mat-acoes button{flex:1;padding:14px 10px;font-size:16px;border-radius:14px}.ja-estudei{background:#2f5688;color:#fff;font-weight:700}.ja-estudei.on{background:#1d7a44;color:#fff;border:1px solid #2fbf71}.abrir-materia{background:var(--orange);color:#fff;font-weight:800}.avancar{width:100%;padding:15px 14px;font-size:16px;margin-top:10px}.avancar:disabled{background:#2f5688;color:#fff}.aviso-trava{color:#ffd2a8;font-weight:700}.selo-estudada{display:inline-block;background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;vertical-align:middle;margin-left:8px}.pdf{width:100%;text-align:left;display:block;margin:7px 0;background:#10264a}
-.pdf b{color:#ffb26b}.disc{width:100%;text-align:left;margin:8px 0}
+.pdf b{color:#ffb26b}
+.pdf-anot-row{display:flex;gap:8px;align-items:stretch;margin:7px 0}.pdf-anot-row .pdf{flex:1;width:auto;margin:0;min-width:0}
+.btn-anot{background:var(--orange);color:#fff;font-weight:800;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px}
+.btn-anot .selo-pag{background:#fff;color:#b34a00;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800}
+.btn-anot-geral{width:100%;background:var(--orange);color:#fff;font-weight:800;padding:14px;margin:10px 0;font-size:16px}
+.selo-anot{display:inline-block;background:#4a2a08;color:#ffb26b;border:1px solid var(--orange);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:middle}
+#ranot{background:var(--orange);color:#fff;font-weight:800}
+@media(max-width:560px){#ranot{padding:9px 8px;font-size:13px}.btn-anot{padding:8px}}.disc{width:100%;text-align:left;margin:8px 0}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none}.sheet.open{display:block}
 .sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#10264a;border-radius:22px 22px 0 0;padding:18px;max-width:860px;margin:auto}
 a.btn{display:block;text-align:center;text-decoration:none;background:var(--orange);color:#1a0e00;font-weight:800;padding:13px;border-radius:12px;margin:10px 0}
@@ -84,7 +91,7 @@ canvas{max-width:100%;background:#fff;border-radius:6px}
  #lista .topic{margin:4px 0}
  .enun{font-size:17px}.alt{padding:14px 16px}
  .sheet>div{max-width:980px;border-radius:22px;bottom:24px;max-height:92vh}
- .sheet .pdf{display:inline-block;width:calc(50% - 8px);vertical-align:top;margin:4px 3px}
+ .sheet .pdf{display:inline-block;width:calc(50% - 8px);vertical-align:top;margin:4px 3px}.sheet .pdf-anot-row .pdf{width:auto;margin:0}
  .seg{max-width:640px}
  #reader .page canvas{max-height:none}
 }
@@ -96,7 +103,7 @@ canvas{max-width:100%;background:#fff;border-radius:6px}
 </nav>
 <div id="timerbar"><div class="grow"><div id="timerbar-titulo" style="font-weight:800"></div><div class="muted" id="timerbar-sub"></div></div><div class="tempo" id="timerbar-tempo">00:00</div><button class="primary" onclick="pararTimerExterno()">Parar</button><button onclick="descartarTimerExterno()" title="Descartar sem salvar">✕</button></div>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
-<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar à largura da tela (100%)">100%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
+<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="ranot" style="display:none" onclick="abrirAnotacoes(readerTopic)" title="Anotações deste tópico">📝 Anotações</button><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar à largura da tela (100%)">100%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
 <div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -125,6 +132,14 @@ function caveiraLink(t){const sid=CAVEIRA[t.disciplina];let sub='';for(const[id,
  return{url:`https://app.caveira.com/questions?career_id=80&subject_ids=${disc}&subtopic_ids=${sub}`,sub}}
 function natural(a,b){const n=s=>{const m=String(s).match(/aula[ _-]*(\d+)/i)||String(s).match(/^(\d+)/);return m?+m[1]:1e9};return n(a.nome||a.caminho)-n(b.nome||b.caminho)||String(a.nome).localeCompare(String(b.nome),'pt',{numeric:true})}
 function fmtNome(p){return decodeURIComponent((p.nome||p.caminho.split('/').pop()).replace(/\.pdf$/i,'').replace(/_/g,' '))}
+/* Anotações (caderno por tópico em config.anotacoes, app em /anotacoes/) */
+const ANOT_URL='https://maycondouglasgois.github.io/estudos-pppe/anotacoes/?topico=';
+let readerTopic=null;
+function abrirAnotacoes(id){if(id)window.open(ANOT_URL+id,'_blank','noopener')}
+function anotPaginas(tid,caminho){try{const a=JSON.parse(D.config.anotacoes||'null');const c=a&&a.cadernos&&a.cadernos[tid];
+ if(!c||!Array.isArray(c.paginas))return 0;
+ return c.paginas.filter(pg=>((pg.tracos&&pg.tracos.length)||(pg.fotos&&pg.fotos.length)||pg.pdf)&&(!caminho||(pg.pdf&&pg.pdf.caminho===caminho))).length}catch(e){return 0}}
+function seloAnot(tid){const n=anotPaginas(tid);return n?` <span class="selo-anot">📝 ${n} pág.</span>`:''}
 
 async function boot(){
  const key=localStorage.getItem('sb_publishable')||SUPABASE_PUBLISHABLE_KEY;
@@ -324,7 +339,7 @@ function buscaTop(v){v=v.toLowerCase();if(!v)return render();
  $('#lista').innerHTML=ts.map(t=>topicRow(t)).join('')||'<div class="card">Nada encontrado.</div>'}
 function toggleDisc(d){openDisc=openDisc===d?null:d;render()}
 function topicRow(t){return`<button class="card topic" onclick="openTopic(${t.id})"><span class="chip ${esc(t.status)}">${esc(t.status)}</span>
- <b>${esc(t.numero)}</b> ${esc(t.item)} <span class="muted">· ${D.links.filter(l=>l.disciplina===t.disciplina&&String(l.numero)===String(t.numero)).length} PDFs</span></button>`}
+ <b>${esc(t.numero)}</b> ${esc(t.item)} <span class="muted">· ${D.links.filter(l=>l.disciplina===t.disciplina&&String(l.numero)===String(t.numero)).length} PDFs</span>${seloAnot(t.id)}</button>`}
 function discBody(d){const ts=topicosDe(d);const sem=unlinked?unlinked.filter(u=>u.disc===d):[];
  return ts.map(topicRow).join('')+`<div class="card"><b>PDFs sem ligação de ${esc(d)}</b>
  ${unlinked?(sem.length?sem.map(unlinkedRow).join(''):'<p class="muted">Nenhum PDF sem ligação desta matéria.</p>'):'<p class="muted">Conferindo o bucket…</p>'}</div>`}
@@ -363,8 +378,9 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
  <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
  <button onclick="setStatus(${t.id},'pendente')">Pendente</button></div>
+ <button class="btn-anot-geral" onclick="abrirAnotacoes(${t.id})">📝 Caderno de anotações do tópico${anotPaginas(t.id)?' · '+anotPaginas(t.id)+' pág.':''} ↗</button>
  <b>Material no Supabase (${pdfs.length})</b><p class="muted">Em ordem crescente das aulas. Abrir um PDF marca o tópico como “Estudando”.</p>
- ${pdfs.length?pdfs.map(p=>`<button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
+ ${pdfs.length?pdfs.map(p=>{const n=anotPaginas(t.id,p.caminho);return`<div class="pdf-anot-row"><button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button><button class="btn-anot" onclick="abrirAnotacoes(${t.id})" title="Anotações deste PDF">📝 Anotações${n?`<span class="selo-pag">${n} pág.</span>`:''}</button></div>`}).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
  $('#sheet').classList.add('open')}
 
 /* Caderno de Erros — config.caderno_erros (JSON) */
@@ -871,7 +887,8 @@ function restaurarAncora(a){const box=$('#reader .page');if(!box)return;
 function definirZoom(z,clientX,clientY){const novo=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(z*100)/100));
  if(Math.abs(novo-pdfZoom)<.001){atualizarZoomUI();return}
  const ancora=capturarAncora(clientX,clientY);pdfZoom=novo;atualizarZoomUI();renderPage(ancora)}
-async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;iniciarTimerPdf(caminho,titulo,topicId,ciclo);
+async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;readerTopic=topicId||null;
+ const ba=$('#ranot');if(ba){ba.style.display=readerTopic?'':'none';const n=readerTopic?anotPaginas(readerTopic,caminho):0;ba.textContent='📝 Anotações'+(n?' · '+n+' pág.':'')}iniciarTimerPdf(caminho,titulo,topicId,ciclo);
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
  pdfZoom=1;atualizarZoomUI();$('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';const cv0=$('#rcanvas');cv0.width=0;cv0.style.width='';cv0.style.height='';
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
