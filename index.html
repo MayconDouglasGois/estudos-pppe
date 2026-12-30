@@ -10,7 +10,7 @@
 <style>
 :root{--navy:#0b1e3a;--navy2:#12294d;--card:#162f57;--orange:#ff7a1a;--text:#eef3fb;--muted:#9db2d0;--green:#2fbf71;--blue:#2f9bff;--line:#24406e}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--navy),#081630);color:var(--text);min-height:100vh}
-header{padding:18px 16px 8px;max-width:860px;margin:auto;display:flex;align-items:flex-start;gap:12px}header .grow{flex:1}.logo{width:46px;height:46px;border-radius:12px;flex:none}#btn-instalar{flex:none;margin-top:2px;box-shadow:0 6px 20px rgba(0,0,0,.4)}h1{margin:0;font-size:24px}h1 span{color:var(--orange)}
+header{padding:18px 16px 8px;max-width:860px;margin:auto;display:flex;align-items:flex-start;gap:12px}header .grow{flex:1}.logo{width:46px;height:46px;border-radius:12px;flex:none}#btn-instalar{flex:none;margin-top:2px;box-shadow:0 6px 20px rgba(0,0,0,.4)}#btn-deslogar{flex:none;margin-top:2px}h1{margin:0;font-size:24px}h1 span{color:var(--orange)}
 .sub{color:var(--muted);font-size:13px;margin-top:2px}
 main{max-width:860px;margin:auto;padding:10px 14px 96px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
@@ -58,7 +58,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
  #reader .page canvas{max-height:calc(100vh - 90px);width:auto}
 }
 </style></head><body>
-<header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button></header>
+<header><img class="logo" src="icon.svg" alt="Logo Meus Estudos PPPE"><div class="grow"><h1>Meus Estudos <span>PPPE</span></h1><div class="sub" id="headsub">Polícia Penal de Pernambuco</div></div><button id="btn-instalar" class="primary" style="display:none">Instalar app</button><button id="btn-deslogar" style="display:none" onclick="deslogar()">Deslogar</button></header>
 <main id="app"><div class="card">Carregando…</div></main>
 <nav id="nav" class="hide">
 <button data-t="hoje" class="on">Hoje</button><button data-t="edital">Edital</button><button data-t="caderno">Caderno</button><button data-t="leitura">Leitura</button>
@@ -107,8 +107,14 @@ function configScreen(msg=''){$('#app').innerHTML=`<div class="card"><h2>Conecta
 ${msg?`<p class="err">${esc(msg)}</p>`:''}<input id="ck" placeholder="sb_publishable_..." autocomplete="off">
 <button class="primary" style="width:100%" onclick="saveKey()">Salvar e continuar</button></div>`}
 function saveKey(){const v=$('#ck').value.trim();if(!v.startsWith('sb_publishable_'))return configScreen('Essa não parece a chave publishable (começa com sb_publishable_).');localStorage.setItem('sb_publishable',v);boot()}
-function loginScreen(msg=''){$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
-${msg?`<p class="err">${esc(msg)}</p>`:''}<input id="em" type="email" placeholder="E-mail" autocomplete="username">
+function mostrarDeslogar(v){const b=$('#btn-deslogar');if(b)b.style.display=v?'block':'none'}
+async function deslogar(){if(!confirm('Deslogar deste aparelho? Seu progresso fica salvo na sua conta — é só entrar de novo.'))return;
+ try{await sb.auth.signOut()}catch(e){}
+ $('#reader').classList.remove('open');closeSheet();pdfDoc=null;unlinked=null;tab='hoje';
+ D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}};
+ loginScreen('Você deslogou. Entre de novo quando quiser continuar.',true)}
+function loginScreen(msg='',ok=false){$('#nav').classList.add('hide');mostrarDeslogar(false);$('#app').innerHTML=`<div class="card"><h2>Entrar</h2><p class="muted">Login uma vez — a sessão fica salva neste aparelho.</p>
+${msg?`<p class="${ok?'ok':'err'}">${esc(msg)}</p>`:''}<input id="em" type="email" placeholder="E-mail" autocomplete="username">
 <input id="pw" type="password" placeholder="Senha" autocomplete="current-password">
 <button class="primary" style="width:100%" onclick="doLogin()">Entrar</button>
 <p class="muted"><a href="#" onclick="localStorage.removeItem('sb_publishable');boot();return false" style="color:var(--muted)">trocar a chave publishable</a></p></div>`}
@@ -120,7 +126,7 @@ async function loadAll(){$('#app').innerHTML='<div class="card">Carregando seus 
  try{D.disc=await fetchAll('disciplinas','ordem');D.top=await fetchAll('topicos','id');D.links=await fetchAll('topico_pdfs','id');
  D.leitura=await fetchAll('leitura_dias','id');D.sessoes=await fetchAll('sessoes_questoes','id');
  const cfg=await fetchAll('config');D.config={};cfg.forEach(c=>D.config[c.chave]=c.valor);
- $('#nav').classList.remove('hide');render();
+ $('#nav').classList.remove('hide');mostrarDeslogar(true);render();
  }catch(e){$('#app').innerHTML=`<div class="card"><p class="err">Erro ao carregar: ${esc(e.message||e)}</p>
  <p class="muted">Se listou vazio ou negou acesso, confira as permissões (policies) no Supabase.</p>
  <button class="primary" onclick="loadAll()">Tentar de novo</button> <button onclick="sb.auth.signOut().then(boot)">Sair</button></div>`}}
@@ -347,9 +353,13 @@ function vLeitura(){const lp=getLeituraProgresso();if(!leituraCicloSel)leituraCi
  const faltam=Math.max(0,10-lp.hoje.paginas),pct=Math.min(100,lp.hoje.paginas*10);
  const c=leituraCicloSel,prog=lp.ciclos[c],pctCiclo=Math.min(100,Math.round(prog.pagina/prog.total*100));
  const temPdf=D.config['leitura_pdf_ciclo'+c]||D.config.leitura_pdf;
+ const senhaVinculada=!!senhaPdfVinculada(),senhaLocal=!!localStorage.getItem('curso_senha');
  $('#app').innerHTML=`<div class="card"><b>📌 Meta diária: 10 páginas</b>
  <div class="row" style="margin-top:6px"><span class="grow muted">${lp.hoje.paginas}/10 páginas lidas hoje${faltam?' · faltam '+faltam:' · meta batida ✓'}</span><b>${pct}%</b></div>
  <div class="bar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
+ <div class="card"><div class="row"><b class="grow">🔐 Senha dos PDFs</b><span class="chip ${senhaVinculada||senhaLocal?'concluido':'sem'}">${senhaVinculada?'vinculada ✓':(senhaLocal?'salva neste aparelho':'não vinculada')}</span></div>
+ <p class="muted">${senhaVinculada?'Vinculada à sua conta: o leitor aplica sozinho em toda abertura de PDF, sem pedir de novo.':(senhaLocal?'Salva neste aparelho: abre sozinho aqui e vincula à sua conta na próxima abertura de PDF.':'Ainda não vinculada: ao abrir um PDF e digitar a senha certa, ela fica vinculada e não pede de novo.')}</p>
+ <button class="blue small" onclick="pedirVincularSenhaPdf()">${senhaVinculada||senhaLocal?'Trocar senha vinculada':'Vincular senha'}</button></div>
  <div class="seg"><button class="${c===1?'on':''}" onclick="leituraCicloSel=1;render()">Ciclo 1</button>
  <button class="${c===2?'on':''}" onclick="leituraCicloSel=2;render()">Ciclo 2</button></div>
  <div class="card"><div class="row"><b class="grow">Plano de leitura · Ciclo ${c}</b><span>${pctCiclo}%</span></div>
@@ -370,16 +380,38 @@ async function registrarPaginaLeitura(c,pagina,total,avancou){const lp=getLeitur
  if(passados.length){const ids=passados.map(l=>l.id);
   const{error}=await sb.from('leitura_dias').update({lido:true,lido_em:hojeStr()}).in('id',ids);
   if(!error)passados.forEach(l=>l.lido=true)}}
+/* senha dos PDFs vinculada (config.senha_pdfs no Supabase; nunca embutida no código) */
+const SENHA_PDF_CHAVES=['senha_pdfs','pdf_senha','senha_pdf','curso_senha','senha_curso','senha_hotmart'];
+function senhaPdfVinculada(){for(const k of SENHA_PDF_CHAVES){const v=D.config[k];if(v)return String(v)}return ''}
+async function atualizarSenhaPdfConfig(){try{const{data,error}=await sb.from('config').select('chave,valor').in('chave',SENHA_PDF_CHAVES);
+ if(!error&&data)data.forEach(c=>D.config[c.chave]=c.valor)}catch(e){}return senhaPdfVinculada()}
+async function vincularSenhaPdf(pw){if(!pw)return false;localStorage.setItem('curso_senha',pw);
+ if(D.config.senha_pdfs===pw)return true;D.config.senha_pdfs=pw;
+ try{const{error}=await sb.from('config').upsert({chave:'senha_pdfs',valor:pw});
+  if(error){console.warn('vincular senha_pdfs',error.message);return false}return true}catch(e){return false}}
+async function pedirVincularSenhaPdf(){const atual=senhaPdfVinculada();
+ const pw=prompt(atual?'Trocar a senha vinculada dos PDFs do curso:':'Digite a senha dos PDFs do curso pra vincular (depois abre sozinho, sem pedir de novo):');
+ if(!pw)return;const ok=await vincularSenhaPdf(pw.trim());render();
+ alert(ok?'Senha dos PDFs vinculada ✓ Os PDFs abrem sozinhos, sem pedir de novo.'
+  :'Senha salva só neste aparelho (esta conta não tem permissão de escrita na config).')}
 /* leitor */
 let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false,readerCiclo=null;
 async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
  $('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';$('#rcanvas').width=0;
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
-  const buf=await data.arrayBuffer();let pw=localStorage.getItem('curso_senha')||'';
-  while(true){try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw}).promise;break}
-   catch(e){if(e.name==='PasswordException'){pw=prompt('Senha do curso (fica salva só neste aparelho):')||'';if(!pw)throw e;localStorage.setItem('curso_senha',pw)}
-   else throw e}}
+  const buf=await data.arrayBuffer();
+  await atualizarSenhaPdfConfig();
+  const candidatos=[];[senhaPdfVinculada(),localStorage.getItem('curso_senha')||'',''].forEach(pw=>{if(!candidatos.includes(pw))candidatos.push(pw)});
+  let erroSenha=null;
+  for(const pw of candidatos){try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw}).promise;
+    if(pw)await vincularSenhaPdf(pw);erroSenha=null;break}
+   catch(e){if(e.name!=='PasswordException')throw e;erroSenha=e}}
+  while(erroSenha){const pw=prompt('Senha dos PDFs do curso (ao abrir, fica vinculada e não pede de novo):');
+   if(!pw)throw erroSenha;
+   try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw.trim()}).promise;
+    await vincularSenhaPdf(pw.trim());erroSenha=null}
+   catch(e){if(e.name!=='PasswordException')throw e;erroSenha=e;alert('Essa senha não abriu o PDF. Confere e tenta de novo.')}}
   pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
  }catch(e){$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
 async function renderPage(){if(!pdfDoc||rendering)return;rendering=true;
