@@ -402,7 +402,7 @@ function vRedacao(){const list=getRedacoes();
  <button class="${redModo==='pdf'?'on':''}" onclick="redSetModo('pdf')">Enviar em PDF</button></div>
  ${redModo==='pdf'?`<label>PDF da folha manuscrita (sem senha, até 15 MB)</label>
  <input id="red-pdf" type="file" accept="application/pdf,.pdf" onchange="redEscolherPdf(this)">
- <div id="red-pdf-msg" class="${redPdf?'ok':'muted'}">${redPdf?'✓ '+esc(redPdf.nome)+' · '+redPdf.paginas+' página'+(redPdf.paginas>1?'s':'')+' — pronto pra enviar.':'Foto/scan da folha em PDF, legível e sem senha. A correção transcreve, conta as linhas e corrige pelos critérios da banca.'}</div>`
+ <div id="red-pdf-msg" class="${redPdf?'ok':'muted'}">${redPdf?'✓ '+esc(redPdf.nome)+' · '+redPdf.paginas+' página'+(redPdf.paginas>1?'s':'')+' — pronto pra enviar.':'Foto/scan da folha em PDF, legível e sem senha. A correção analisa a imagem da folha em si — sem transcrição — contando as linhas e julgando escrita, organização, rasuras e margens pelos critérios da banca.'}</div>`
  :`<label>Texto</label>
  <textarea id="red-texto" rows="16" placeholder="Escreva sua redação aqui, separando os parágrafos com uma linha em branco…" oninput="atualizarContador()">${esc(redForm.texto)}</textarea>
  <div class="row"><span id="red-contador" class="muted grow"></span><span id="red-chars" class="muted"></span></div>`}
@@ -413,6 +413,21 @@ function vRedacao(){const list=getRedacoes();
  atualizarContador()}
 function fmtData(r){const d=r.data||r.criado_em||r.created_at||'';if(!d)return'';
  const dt=new Date(d);return isNaN(dt)?String(d):dt.toLocaleDateString('pt-BR')}
+
+function fmtLocalErro(e){if(!e||typeof e==='string')return'';
+ const l=e.local||e.localizacao||e.posicao||null;const parts=[];
+ const add=(rot,v)=>{if(v!=null&&String(v).trim()!=='')parts.push(rot+' '+v)};
+ if(typeof l==='string'&&l.trim())return l.trim();
+ if(l&&typeof l==='object'){add('pág.',l.pagina??l.pag);add('§',l.paragrafo??l.par);add('linha',l.linha)}
+ if(!parts.length){add('pág.',e.pagina??e.pag);add('§',e.paragrafo??e.par);add('linha',e.linha)}
+ return parts.join(' · ')}
+function analiseFolhaHTML(c){const a=c&&(c.analiseFolha??c.analise_folha??c.analise_da_folha);if(!a)return'';
+ let corpo='';
+ if(typeof a==='string')corpo=`<p class="comen" style="white-space:pre-wrap">${esc(a)}</p>`;
+ else{const campos=[['Legibilidade',a.legibilidade],['Organização da escrita',a.organizacao??a['organização']??a.organizacao_escrita],['Rasuras',a.rasuras],['Margens',a.margens],['Apresentação',a.apresentacao??a['apresentação']],['Observações',a.observacoes??a['observações']??a.comentario]];
+  corpo=campos.filter(([,v])=>v!=null&&String(v).trim()!=='').map(([rot,v])=>`<p style="margin:6px 0"><b>${rot}:</b> ${esc(Array.isArray(v)?v.join('; '):v)}</p>`).join('');
+  if(!corpo)corpo=`<p class="comen" style="white-space:pre-wrap">${esc(JSON.stringify(a))}</p>`}
+ return`<details open><summary><b>Análise da folha (imagem, sem transcrição)</b></summary>${corpo}</details>`}
 function redacaoItem(r,i){const st=redStatus(r),nota=redNota(r),c=r.correcao||r.resultado||{};
  const tl=c.tl??c.TL??r.linhas_estimadas??r.tl??linhasEstimadas(r.texto);
  const quesitos=c.quesitos||c.aspectos||[];const erros=c.erros||c.ne_lista||[];
@@ -425,15 +440,16 @@ function redacaoItem(r,i){const st=redStatus(r),nota=redNota(r),c=r.correcao||r.
  ${quesitos.length?`<table class="redtable"><tr><th>Quesito</th><th>Conceito</th><th>Pontos</th></tr>
   ${quesitos.map(q=>`<tr><td>${esc(q.nome||q.quesito||q.aspecto||'')}${q.justificativa?`<div class="muted">${esc(q.justificativa)}</div>`:''}</td>
   <td>${q.conceito!=null?esc(q.conceito)+' / 4':'—'}</td><td>${q.pontos!=null?esc(q.pontos):'—'}${q.max!=null||q.peso!=null?' / '+esc(q.max??q.peso):''}</td></tr>`).join('')}</table>`:''}
+ ${analiseFolhaHTML(c)}
  ${erros.length?`<details><summary><b>Erros contados no NE (${erros.length})</b></summary><ol>
-  ${erros.map(e=>`<li>${typeof e==='string'?esc(e):`<b>${esc(e.trecho||'')}</b>${e.tipo?` <span class="chip">${esc(e.tipo)}</span>`:''}${e.correcao?` → ${esc(e.correcao)}`:''}${e.explicacao?`<div class="muted">${esc(e.explicacao)}</div>`:''}`}</li>`).join('')}</ol></details>`:''}
+  ${erros.map(e=>`<li>${typeof e==='string'?esc(e):`<b>${esc(e.trecho||'')}</b>${e.tipo?` <span class="chip">${esc(e.tipo)}</span>`:''}${fmtLocalErro(e)?` <span class="chip">📍 ${esc(fmtLocalErro(e))}</span>`:''}${e.correcao?` → ${esc(e.correcao)}`:''}${e.explicacao?`<div class="muted">${esc(e.explicacao)}</div>`:''}`}</li>`).join('')}</ol></details>`:''}
  ${c.pontos_fortes?`<b>Pontos fortes</b>${lista(c.pontos_fortes)}`:''}
  ${c.prioridades||c.correcoes_prioritarias?`<b>Correções prioritárias</b>${lista(c.prioridades||c.correcoes_prioritarias)}`:''}
  ${c.reescrita||c.paragrafo_modelo?`<b>Parágrafo-modelo</b><p class="comen">${esc(c.reescrita||c.paragrafo_modelo)}</p>`:''}
  ${c.observacoes||c.comentario?`<p class="muted" style="white-space:pre-wrap">${esc(c.observacoes||c.comentario)}</p>`:''}
  ${r.pdf&&r.pdf.caminho?`<div class="row" style="margin-top:8px"><button class="blue small" onclick="abrirRedacaoPdf(${i})">📄 Abrir PDF da folha</button>
  <span class="muted">${esc(r.pdf.nome||'redacao.pdf')}${r.pdf.paginas?' · '+r.pdf.paginas+' página'+(r.pdf.paginas>1?'s':''):''}</span></div>`:''}
- ${r.texto?`<details><summary class="muted">Ver texto</summary><p class="enun">${esc(r.texto)}</p></details>`:''}
+ ${r.texto&&!(r.pdf&&r.pdf.caminho)?`<details><summary class="muted">Ver texto</summary><p class="enun">${esc(r.texto)}</p></details>`:''}
  <button class="small" style="margin-top:8px" onclick="apagarRedacao(${i})">Apagar</button></div>`}
 async function salvarRedacao(){redCapturar();
  const tema=redForm.tema.trim(),comando=redForm.comando.trim();
