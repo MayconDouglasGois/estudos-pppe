@@ -186,8 +186,25 @@ function seletorEstudosHTML(atual){const ops=[['caderno','📕','Caderno'],['red
 function goDisc(d){openDisc=d;goTab('edital');setTimeout(()=>{const el=document.getElementById('d-'+d);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},50)}
 const DIAS_SEMANA=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 function cronogramaPadrao(){return{modo:'ciclo',ciclo:{dias:PARES.map(x=>[...x]),atual:+D.config.ciclo_par||1,fixos:{}},semana:{0:[],1:[],2:[],3:[],4:[],5:[],6:[]}}}
-function getCronograma(){try{const c=JSON.parse(D.config.cronograma||'null');if(c&&c.ciclo&&c.semana)return c}catch(e){}return cronogramaPadrao()}
-async function saveCronograma(c){const v=JSON.stringify(c);const{error}=await sb.from('config').upsert({chave:'cronograma',valor:v});
+function normItem(m){if(!m)return null;if(typeof m==='string'){const t=m.trim();return t?{label:t,disciplina:t}:null}
+ const label=String(m.label||m.nome||m.disciplina||'').trim();if(!label)return null;
+ return{label,disciplina:String(m.disciplina||m.nome||label).trim()}}
+function normLista(a){return(a||[]).map(normItem).filter(Boolean)}
+function nomeItem(m){const i=normItem(m);return i?i.label:''}
+function normalizarCronograma(c){if(!c||!c.ciclo)return cronogramaPadrao();
+ c.modo=c.modo||c.mode||'ciclo';c.mode=c.modo;
+ c.ciclo.dias=(c.ciclo.dias||[]).map(normLista);if(!c.ciclo.dias.length)c.ciclo.dias=[[]];
+ c.ciclo.atual=Math.min(Math.max(1,c.ciclo.atual||1),c.ciclo.dias.length);
+ const fx=c.ciclo.fixos||{};c.ciclo.fixos={};for(let d=0;d<7;d++)c.ciclo.fixos[d]=normLista(fx[d]);
+ const sem=Array.isArray(c.semana)?c.semana:[];const semObj=(!Array.isArray(c.semana)&&c.semana)?c.semana:{};
+ c.semana={};for(let d=0;d<7;d++)c.semana[d]=normLista(sem[d]||semObj[d]);
+ if(c.marcadas&&Array.isArray(c.marcadas.materias))c.marcadas.materias=c.marcadas.materias.map(x=>typeof x==='string'?x:nomeItem(x)).filter(Boolean);
+ else if(!c.marcadas||!c.marcadas.chave)c.marcadas=null;
+ return c}
+function getCronograma(){try{const c=JSON.parse(D.config.cronograma||'null');if(c&&c.ciclo)return normalizarCronograma(c)}catch(e){}return normalizarCronograma(cronogramaPadrao())}
+async function saveCronograma(c){c=normalizarCronograma(JSON.parse(JSON.stringify(c)));
+ const out={mode:c.modo,modo:c.modo,ciclo:c.ciclo,semana:[0,1,2,3,4,5,6].map(d=>c.semana[d]||[]),marcadas:c.marcadas||{}};
+ const v=JSON.stringify(out);const{error}=await sb.from('config').upsert({chave:'cronograma',valor:v});
  if(error)return alert(error.message);D.config.cronograma=v;return true}
 function chaveMarcadas(cron,hoje,atual){const data=new Date().toISOString().slice(0,10);
  if(cron.modo==='semana')return 'semana:'+hoje+':'+data;
@@ -198,13 +215,14 @@ async function toggleEstudada(enc,chave){const nome=decodeURIComponent(enc),c=ge
  const lista=getMarcadas(c,chave).slice(),i=lista.indexOf(nome);
  if(i>=0)lista.splice(i,1);else lista.push(nome);
  c.marcadas={chave,materias:lista};if(await saveCronograma(c))render()}
-function matBtn(d,marcadas,chave){const ts=topicosDe(d),feita=(marcadas||[]).includes(d);
+function matBtn(item,marcadas,chave){const it=normItem(item);if(!it)return'';
+ const ts=topicosDe(it.disciplina),feita=(marcadas||[]).includes(it.label)||(marcadas||[]).includes(it.disciplina);
  const selo=feita?'<span class="selo-estudada">✓ Estudada</span>':'';
- const btn=chave?`<button class="ja-estudei${feita?' on':''}" title="${feita?'Toque pra desmarcar':''}" onclick="toggleEstudada('${encodeURIComponent(d)}','${chave}')">${feita?'✓ Estudada':'Já estudei'}</button>`:'';
- if(!ts.length)return`<div class="mat-wrap"><div class="materia" style="padding:11px 14px;border-radius:12px">${esc(d)}${selo}<small>matéria livre</small></div>${btn}</div>`;
- const p=progresso(ts);return`<div class="mat-wrap"><button class="materia" onclick="goDisc(decodeURIComponent('${encodeURIComponent(d)}'))">${esc(d)}${selo}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>${btn}</div>`}
+ const btn=chave?`<button class="ja-estudei${feita?' on':''}" title="${feita?'Toque pra desmarcar':''}" onclick="toggleEstudada('${encodeURIComponent(it.label)}','${chave}')">${feita?'✓ Estudada':'Já estudei'}</button>`:'';
+ if(!ts.length)return`<div class="mat-wrap"><div class="materia" style="padding:11px 14px;border-radius:12px">${esc(it.label)}${selo}<small>matéria livre</small></div>${btn}</div>`;
+ const p=progresso(ts);return`<div class="mat-wrap"><button class="materia" onclick="goDisc(decodeURIComponent('${encodeURIComponent(it.disciplina)}'))">${esc(it.label)}${selo}<small>${p.c}/${ts.length} concluídos · ${p.p}% — toque pra abrir a matéria ›</small></button>${btn}</div>`}
 function contagemEstudadas(mats,marcadas){if(!mats.length)return'';
- const x=mats.filter(m=>marcadas.includes(m)).length;
+ const x=mats.filter(m=>marcadas.includes(nomeItem(m))).length;
  return`<p class="muted" style="margin:8px 0 0"><b>${x} de ${mats.length}</b> ${mats.length===1?'matéria estudada':'matérias estudadas'}${x===mats.length?' ✓ tudo feito!':''}</p>`}
 function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progresso(D.top);
  const lp=getLeituraProgresso();const rev=D.top.filter(t=>t.status==='concluido').sort((x,y)=>(x.teoria_data||'').localeCompare(y.teoria_data||'')).slice(0,5);
@@ -217,10 +235,10 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
   const fixos=((cron.ciclo.fixos||{})[hoje]||[]).filter(Boolean);
   if(fixos.length){const chave=chaveMarcadas(cron,hoje,atual),marcadas=getMarcadas(cron,chave);
    bloco=`<div class="card"><div class="muted">${DIAS_SEMANA[hoje]} · dia fixo (fora do ciclo)</div>
-   ${fixos.map(m=>matBtn(m,marcadas,chave)).join('')}${contagemEstudadas(fixos,marcadas)}<p class="muted">O ciclo está pausado hoje e continua no dia ${atual} de ${dias.length}: ${dias[atual-1].filter(Boolean).map(esc).join(' + ')||'—'}</p></div>`;
+   ${fixos.map(m=>matBtn(m,marcadas,chave)).join('')}${contagemEstudadas(fixos,marcadas)}<p class="muted">O ciclo está pausado hoje e continua no dia ${atual} de ${dias.length}: ${dias[atual-1].filter(Boolean).map(m=>esc(nomeItem(m))).join(' + ')||'—'}</p></div>`;
   }else{const mats=dias[atual-1].filter(Boolean);
    const chave=chaveMarcadas(cron,hoje,atual),marcadas=getMarcadas(cron,chave),prox=atual%dias.length+1;
-   const faltam=mats.filter(m=>!marcadas.includes(m)).length,travado=faltam>0;
+   const faltam=mats.filter(m=>!marcadas.includes(nomeItem(m))).length,travado=faltam>0;
    const dots=dias.map((_,i)=>`<span class="dot${i+1===atual?' on':i+1<atual?' done':''}" title="Dia ${i+1}"></span>`).join('');
    bloco=`<div class="card"><div class="muted">Ciclo · dia ${atual} de ${dias.length}</div><div class="ciclo-dots" aria-hidden="true">${dots}</div>
    ${mats.length?mats.map(m=>matBtn(m,marcadas,chave)).join('<div style="color:var(--orange);font-weight:800;text-align:center">+</div>')+contagemEstudadas(mats,marcadas):'<p class="muted">Nenhuma matéria neste dia do ciclo.</p>'}
@@ -235,16 +253,21 @@ function vHoje(){const cron=getCronograma(),hoje=new Date().getDay(),pr=progress
  ${cadernoCard()} ${redacaoCard()} ${dadosCard()} ${rev.length?`<div class="card"><b>Revisões (mais antiga primeiro)</b>${rev.map(t=>`<div class="row" style="margin-top:8px"><button class="grow" style="text-align:left" onclick="openTopic(${t.id})">${esc(t.disciplina)} ${esc(t.numero)} — ${esc(t.item)} ›</button><button onclick="setStatus(${t.id},'revisar')">Revisar</button></div>`).join('')}</div>`:''}</div></div>`}
 async function avancarCiclo(){const c=getCronograma();const n=c.ciclo.dias.length||1;
  const atual=Math.min(Math.max(1,c.ciclo.atual||1),n),mats=((c.ciclo.dias[atual-1])||[]).filter(Boolean);
- const marcadas=getMarcadas(c,'ciclo:'+atual),faltam=mats.filter(m=>!marcadas.includes(m)).length;
+ const marcadas=getMarcadas(c,'ciclo:'+atual),faltam=mats.filter(m=>!marcadas.includes(nomeItem(m))).length;
  if(faltam>0){alert('🔒 Faltam '+faltam+(faltam===1?' matéria':' matérias')+' pra finalizar o dia '+atual+'. Marque todas em "Já estudei" pra avançar.');return}
  c.ciclo.atual=atual%n+1;c.marcadas=null;if(await saveCronograma(c)){await sb.from('config').upsert({chave:'ciclo_par',valor:String(c.ciclo.atual)});render()}}
 /* editor de cronograma */
 let E=null;
 function abrirEditor(){E=JSON.parse(JSON.stringify(getCronograma()));
  if(!E.ciclo.fixos)E.ciclo.fixos={};renderEditor();$('#sheet').classList.add('open')}
-function listaEditor(path,items){return items.map((m,i)=>`<div class="edrow"><input list="discs" value="${esc(m)}" placeholder="Matéria do edital ou texto livre"
- onchange="E${path}[${i}]=this.value"><button class="small" onclick="E${path}.splice(${i},1);renderEditor()">✕</button></div>`).join('')
- +`<button class="small blue" onclick="E${path}.push('');renderEditor()">+ matéria</button>`}
+function editarItem(path,i,valor){const lista=path.split('.').reduce((o,k)=>{const m=k.match(/^(\w+)(?:\[(\d+)\])?$/);return m[2]!=null?o[m[1]][+m[2]]:o[m[1]]},E);
+ const atual=normItem(lista[i])||{label:'',disciplina:''};const v=valor.trim();
+ const discs=[...new Set(D.top.map(t=>t.disciplina))];
+ lista[i]={label:v,disciplina:discs.includes(v)?v:(v===atual.label?atual.disciplina:v)}}
+function listaEditor(path,items){return items.map((m,i)=>{const it=normItem(m)||{label:'',disciplina:''};
+ return`<div class="edrow"><input list="discs" value="${esc(it.label)}" placeholder="Matéria do edital ou texto livre"
+ onchange="editarItem('${path.slice(1)}',${i},this.value)"><button class="small" onclick="E${path}.splice(${i},1);renderEditor()">✕</button></div>`}).join('')
+ +`<button class="small blue" onclick="E${path}.push({label:'',disciplina:''});renderEditor()">+ matéria</button>`}
 function renderEditor(){const discs=[...new Set(D.top.map(t=>t.disciplina))];
  let corpo='';
  if(E.modo==='ciclo'){
@@ -270,7 +293,7 @@ function renderEditor(){const discs=[...new Set(D.top.map(t=>t.disciplina))];
  ${corpo}
  <button class="primary" style="width:100%;margin-top:12px" onclick="salvarEditor()">Salvar cronograma</button>
  <button style="width:100%;margin-top:8px" onclick="closeSheet()">Cancelar</button>`}
-async function salvarEditor(){const limpa=a=>(a||[]).map(x=>String(x).trim()).filter(Boolean);
+async function salvarEditor(){const limpa=a=>(a||[]).map(normItem).filter(Boolean);
  E.ciclo.dias=E.ciclo.dias.map(limpa);if(!E.ciclo.dias.length)E.ciclo.dias=[[]];
  E.ciclo.atual=Math.min(Math.max(1,E.ciclo.atual||1),E.ciclo.dias.length);
  for(let d=0;d<7;d++){E.ciclo.fixos[d]=limpa(E.ciclo.fixos[d]);E.semana[d]=limpa(E.semana[d])}E.marcadas=null
