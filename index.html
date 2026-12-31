@@ -60,8 +60,14 @@ a.btn{display:block;text-align:center;text-decoration:none;background:var(--oran
 #rzoomout:disabled,#rzoomin:disabled{opacity:.45;cursor:not-allowed}
 #rzoompct{min-width:58px;padding:10px 6px;font-weight:800;font-variant-numeric:tabular-nums;background:#0d2244;color:#ffb26b}
 @media(max-width:560px){#rtimer{display:none}#reader .top{gap:5px;padding:8px 6px}#reader .top button{padding:9px 10px}#rzoompct{min-width:52px;padding:9px 3px;font-size:13px}}
-#reader .page{flex:1;overflow:auto;text-align:left;padding:8px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
-#rcanvas{display:block;margin:0 auto;max-width:none;background:#fff;border-radius:6px;touch-action:pan-x pan-y}
+#reader .page{flex:1;overflow:auto;text-align:left;padding:8px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;position:relative}
+#rpages{display:flex;flex-direction:column;align-items:center;gap:12px}
+.rpage{position:relative;background:#fff;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.45);flex:none;overflow:hidden}
+.rpage canvas{display:block;max-width:none;background:#fff;touch-action:pan-x pan-y}
+.rpage .rnum{position:absolute;right:8px;bottom:6px;background:rgba(8,22,48,.75);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;pointer-events:none}
+.rpage .rcarregando{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5b6b82;font-size:13px}
+#rir{width:56px;padding:9px 6px;margin:0;text-align:center;font-weight:800}
+@media(max-width:560px){#rir{width:48px;padding:8px 4px}}
 canvas{max-width:100%;background:#fff;border-radius:6px}
 .err{color:#ff9c9c}
 #timerbar{position:fixed;left:12px;right:12px;bottom:74px;z-index:60;background:#10264a;border:1px solid var(--orange);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:836px;margin:auto}
@@ -104,8 +110,8 @@ canvas{max-width:100%;background:#fff;border-radius:6px}
 </nav>
 <div id="timerbar"><div class="grow"><div id="timerbar-titulo" style="font-weight:800"></div><div class="muted" id="timerbar-sub"></div></div><div class="tempo" id="timerbar-tempo">00:00</div><button class="primary" onclick="pararTimerExterno()">Parar</button><button onclick="descartarTimerExterno()" title="Descartar sem salvar">✕</button></div>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
-<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="ranot" style="display:none" onclick="toggleAnotReader()" title="Anotação em texto deste PDF">📝 Anotação</button><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar à largura da tela (100%)">100%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
-<div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div><div id="reader-anot"></div></div>
+<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="ranot" style="display:none" onclick="toggleAnotReader()" title="Anotação em texto deste PDF">📝 Anotação</button><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar ao zoom inicial (75%)">75%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev" title="Página anterior">‹</button><span id="rpinfo"></span><button id="rnext" title="Próxima página">›</button><input id="rir" type="number" min="1" inputmode="numeric" placeholder="Pág." title="Ir para a página"><button id="rirbtn" title="Ir para a página">Ir</button></div>
+<div class="page"><div id="rmsg" class="muted"></div><div id="rpages"></div></div><div id="reader-anot"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -905,30 +911,97 @@ async function pedirVincularSenhaPdf(){const atual=senhaPdfVinculada();
  if(!pw)return;const ok=await vincularSenhaPdf(pw.trim());render();
  alert(ok?'Senha dos PDFs vinculada ✓ Os PDFs abrem sozinhos, sem pedir de novo.'
   :'Senha salva só neste aparelho (esta conta não tem permissão de escrita na config).')}
-/* leitor (com zoom 25%-300%) */
-let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false,readerCiclo=null;
-let pdfZoom=1,renderPendente=false,ancoraPendente=null;
+/* leitor contínuo: PDF todo em rolagem, abre em 75%, zoom 25%-300%, páginas carregam conforme a rolagem */
+let pdfDoc=null,pdfPage=1,pdfTotal=0,readerCiclo=null;
+let pdfZoom=.75;
+const ZOOM_PADRAO=.75;
 const ZOOM_NIVEIS=[.25,.5,.75,.9,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3];const ZOOM_MIN=ZOOM_NIVEIS[0],ZOOM_MAX=ZOOM_NIVEIS[ZOOM_NIVEIS.length-1];
+let paginasEl=[],razoesPaginas=[],renderizadas=new Set(),renderizando=new Set(),geracaoLeitor=0,observadorPaginas=null,razaoPadrao=1.414,leitorMaxPagina=1,rolagemProgramatica=false;
 function atualizarZoomUI(){const pct=Math.round(pdfZoom*100);const el=$('#rzoompct');if(el)el.textContent=pct+'%';
  const menos=$('#rzoomout'),mais=$('#rzoomin');
  if(menos)menos.disabled=pdfZoom<=ZOOM_MIN+.001;
  if(mais)mais.disabled=pdfZoom>=ZOOM_MAX-.001}
-function capturarAncora(clientX,clientY){const box=$('#reader .page');if(!box||!box.scrollWidth||!box.scrollHeight)return null;
- const r=box.getBoundingClientRect();
- const x=(clientX==null?box.clientWidth/2:clientX-r.left),y=(clientY==null?box.clientHeight/2:clientY-r.top);
- return{xRatio:(box.scrollLeft+x)/box.scrollWidth,yRatio:(box.scrollTop+y)/box.scrollHeight,x,y}}
-function restaurarAncora(a){const box=$('#reader .page');if(!box)return;
- if(!a){box.scrollTop=0;box.scrollLeft=0;return}
- box.scrollLeft=Math.max(0,Math.min(box.scrollWidth-box.clientWidth,a.xRatio*box.scrollWidth-a.x));
- box.scrollTop=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,a.yRatio*box.scrollHeight-a.y))}
+function atualizarPaginaUI(){$('#rpinfo').textContent=pdfTotal?pdfPage+'/'+pdfTotal:'';atualizarZoomUI()}
+function larguraPaginaCSS(){const box=$('#reader .page');return Math.max(120,(box.clientWidth-16)*pdfZoom)}
+function dimensionarPaginas(){const w=larguraPaginaCSS();
+ paginasEl.forEach((el,i)=>{const r=razoesPaginas[i]||razaoPadrao;el.style.width=w+'px';el.style.height=(w*r)+'px';
+  const c=el.querySelector('canvas');if(c&&renderizadas.has(i+1)){c.style.width=w+'px';c.style.height=(w*r)+'px'}})}
+function capturarAncora(clientX,clientY){const box=$('#reader .page');if(!box||!paginasEl.length)return null;
+ const br=box.getBoundingClientRect();
+ const yRef=(clientY==null?br.top+Math.min(120,box.clientHeight/3):clientY);
+ let idx=pdfPage-1,frac=0;
+ for(let i=0;i<paginasEl.length;i++){const r=paginasEl[i].getBoundingClientRect();
+  if(r.bottom>=yRef){idx=i;frac=Math.max(0,Math.min(1,(yRef-r.top)/Math.max(1,r.height)));break}
+  if(i===paginasEl.length-1){idx=i;frac=1}}
+ return{pagina:idx+1,frac,desloc:yRef-br.top}}
+function restaurarAncora(a){const box=$('#reader .page');if(!box||!a||!paginasEl[a.pagina-1])return;
+ const el=paginasEl[a.pagina-1],br=box.getBoundingClientRect(),r=el.getBoundingClientRect();
+ rolagemProgramatica=true;
+ box.scrollTop+= (r.top-br.top)+a.frac*r.height-a.desloc;
+ requestAnimationFrame(()=>{rolagemProgramatica=false;atualizarPaginaPelaRolagem(false)})}
 function definirZoom(z,clientX,clientY){const novo=ZOOM_NIVEIS.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a,ZOOM_NIVEIS[0]);
  if(Math.abs(novo-pdfZoom)<.001){atualizarZoomUI();return}
- const ancora=capturarAncora(clientX,clientY);pdfZoom=novo;atualizarZoomUI();renderPage(ancora)}
+ const ancora=capturarAncora(clientX,clientY);pdfZoom=novo;atualizarZoomUI();
+ /* redimensiona tudo e re-renderiza só o que está perto da tela, na nova resolução */
+ geracaoLeitor++;renderizadas.clear();renderizando.clear();
+ paginasEl.forEach(el=>{const c=el.querySelector('canvas');if(c){c.width=0;c.height=0;c.style.width='';c.style.height=''}
+  if(!el.querySelector('.rcarregando')){const d=document.createElement('div');d.className='rcarregando';d.textContent='Carregando…';el.appendChild(d)}});
+ dimensionarPaginas();restaurarAncora(ancora);observarPaginas();renderizarPerto()}
+function observarPaginas(){if(observadorPaginas)observadorPaginas.disconnect();
+ observadorPaginas=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)renderizarPagina(+e.target.dataset.pagina)})},
+  {root:$('#reader .page'),rootMargin:'900px 0px'});
+ paginasEl.forEach(el=>observadorPaginas.observe(el))}
+function renderizarPerto(){for(let n=Math.max(1,pdfPage-1);n<=Math.min(pdfTotal,pdfPage+2);n++)renderizarPagina(n)}
+async function renderizarPagina(n){if(!pdfDoc||n<1||n>pdfTotal||renderizadas.has(n)||renderizando.has(n))return;
+ const gen=geracaoLeitor,doc=pdfDoc;renderizando.add(n);
+ try{const page=await doc.getPage(n);if(gen!==geracaoLeitor||doc!==pdfDoc)return;
+  const vp0=page.getViewport({scale:1});razoesPaginas[n-1]=vp0.height/vp0.width;
+  const el=paginasEl[n-1];if(!el)return;
+  const cssW=larguraPaginaCSS(),cssH=cssW*razoesPaginas[n-1];
+  el.style.width=cssW+'px';el.style.height=cssH+'px';
+  let dpr=Math.min(window.devicePixelRatio||1,2);
+  dpr=Math.min(dpr,4096/cssW,6144/cssH); /* teto de memória do canvas */
+  const vp=page.getViewport({scale:(cssW/vp0.width)*dpr});
+  const c=el.querySelector('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  c.style.width=cssW+'px';c.style.height=cssH+'px';
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  if(gen!==geracaoLeitor||doc!==pdfDoc)return;
+  renderizadas.add(n);const load=el.querySelector('.rcarregando');if(load)load.remove();
+ }catch(e){if(gen===geracaoLeitor)console.warn('render página',n,e)}
+ finally{renderizando.delete(n)}}
+function rolarParaPagina(n,suave=true){if(!pdfTotal)return;
+ n=Math.min(Math.max(1,Math.round(n)||1),pdfTotal);
+ const box=$('#reader .page'),el=paginasEl[n-1];if(!el)return;
+ const br=box.getBoundingClientRect(),r=el.getBoundingClientRect();
+ rolagemProgramatica=true;
+ box.scrollTo({top:box.scrollTop+(r.top-br.top)-8,behavior:suave?'smooth':'auto'});
+ pdfPage=n;atualizarPaginaUI();renderizarPerto();
+ setTimeout(()=>{rolagemProgramatica=false;atualizarPaginaPelaRolagem(true)},suave?650:60)}
+function atualizarPaginaPelaRolagem(contar){if(!pdfDoc||!paginasEl.length)return;
+ const box=$('#reader .page'),br=box.getBoundingClientRect(),yRef=br.top+Math.min(140,box.clientHeight/3);
+ let atual=pdfPage;
+ for(let i=0;i<paginasEl.length;i++){const r=paginasEl[i].getBoundingClientRect();
+  if(r.bottom>=yRef){atual=i+1;break} if(i===paginasEl.length-1)atual=pdfTotal}
+ if(atual!==pdfPage){const avancou=atual>leitorMaxPagina;pdfPage=atual;leitorMaxPagina=Math.max(leitorMaxPagina,atual);
+  atualizarPaginaUI();renderizarPerto();
+  if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,!!(contar&&avancou))}}
+let rolagemTimer=null;
+$('#reader .page').addEventListener('scroll',()=>{if(rolagemProgramatica)return;
+ clearTimeout(rolagemTimer);rolagemTimer=setTimeout(()=>atualizarPaginaPelaRolagem(true),120)},{passive:true});
+async function montarPaginas(paginaInicial){const cont=$('#rpages');cont.innerHTML='';paginasEl=[];razoesPaginas=[];renderizadas.clear();renderizando.clear();
+ try{const p1=await pdfDoc.getPage(1);const vp=p1.getViewport({scale:1});razaoPadrao=vp.height/vp.width}catch(e){}
+ for(let n=1;n<=pdfTotal;n++){const d=document.createElement('div');d.className='rpage';d.dataset.pagina=n;
+  d.innerHTML='<div class="rcarregando">Carregando…</div><canvas></canvas><span class="rnum">'+n+'</span>';
+  cont.appendChild(d);paginasEl.push(d)}
+ dimensionarPaginas();observarPaginas();
+ pdfPage=paginaInicial;leitorMaxPagina=paginaInicial;atualizarPaginaUI();
+ rolarParaPagina(paginaInicial,false);renderizarPerto()}
 async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;readerTopic=topicId||null;readerCaminho=caminho;readerTitulo=titulo||'';
  const rp=$('#reader-anot');if(rp){rp.classList.remove('open');rp.innerHTML=''}
  const ba=$('#ranot');if(ba){ba.style.display=readerTopic?'':'none';ba.textContent='📝 Anotação'+(readerTopic&&temAnotTexto(readerTopic,caminho)?' ✓':'')}iniciarTimerPdf(caminho,titulo,topicId,ciclo);
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
- pdfZoom=1;atualizarZoomUI();$('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';const cv0=$('#rcanvas');cv0.width=0;cv0.style.width='';cv0.style.height='';
+ geracaoLeitor++;pdfDoc=null;pdfTotal=0;pdfZoom=ZOOM_PADRAO;atualizarZoomUI();$('#rpinfo').textContent='';
+ $('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';$('#rpages').innerHTML='';paginasEl=[];
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
   const buf=await data.arrayBuffer();
   await atualizarSenhaPdfConfig();
@@ -942,50 +1015,44 @@ async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=cic
    try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw.trim()}).promise;
     await vincularSenhaPdf(pw.trim());erroSenha=null}
    catch(e){if(e.name!=='PasswordException')throw e;erroSenha=e;alert('Essa senha não abriu o PDF. Confere e tenta de novo.')}}
-  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage(null);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
+  pdfTotal=pdfDoc.numPages;const inicial=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';
+  await montarPaginas(inicial);
+  if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
  }catch(e){pararTimerPdf();$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
-async function renderPage(ancora){if(!pdfDoc)return;
- if(rendering){renderPendente=true;ancoraPendente=ancora;return}
- rendering=true;
- try{const page=await pdfDoc.getPage(pdfPage);const vp0=page.getViewport({scale:1});
-  const box=$('#reader .page');
-  /* 100% = largura da tela; zoom amplia o tamanho exibido e a resolucao do render sobe junto */
-  const baseScale=Math.max(.1,(box.clientWidth-16)/vp0.width);
-  const cssW=vp0.width*baseScale*pdfZoom,cssH=vp0.height*baseScale*pdfZoom;
-  let dpr=Math.min(window.devicePixelRatio||1,2);
-  dpr=Math.min(dpr,4096/cssW,6144/cssH); /* teto de memoria do canvas */
-  const scale=baseScale*pdfZoom*dpr;const vp=page.getViewport({scale});
-  const c=$('#rcanvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
-  c.style.width=cssW+'px';c.style.height=cssH+'px';
-  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-  $('#rpinfo').textContent=pdfPage+'/'+pdfTotal;atualizarZoomUI();restaurarAncora(ancora);
- }finally{rendering=false;
-  if(renderPendente){renderPendente=false;const a=ancoraPendente;ancoraPendente=null;renderPage(a)}}}
-/* trocar de pagina mantem zoom e posicao (proporcional) */
-$('#rprev').onclick=()=>{if(pdfPage>1){const a=capturarAncora();pdfPage--;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
-$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){const a=capturarAncora();pdfPage++;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
+/* anterior/próxima/Ir rolam até a página na rolagem contínua */
+$('#rprev').onclick=()=>rolarParaPagina(pdfPage-1);
+$('#rnext').onclick=()=>rolarParaPagina(pdfPage+1);
+function irParaPaginaDigitada(){const inp=$('#rir');const n=parseInt(inp.value,10);
+ if(!n||n<1||n>pdfTotal){alert('Digite uma página entre 1 e '+pdfTotal+'.');return}
+ rolarParaPagina(n);inp.value='';inp.blur()}
+$('#rirbtn').onclick=irParaPaginaDigitada;
+$('#rir').addEventListener('keydown',e=>{if(e.key==='Enter')irParaPaginaDigitada()});
 $('#rzoomout').onclick=()=>{const i=ZOOM_NIVEIS.findIndex(z=>z>=pdfZoom-.001);definirZoom(ZOOM_NIVEIS[Math.max(0,(i<0?ZOOM_NIVEIS.length-1:i)-1)])};
 $('#rzoomin').onclick=()=>{const i=ZOOM_NIVEIS.findIndex(z=>z>pdfZoom+.001);definirZoom(i<0?ZOOM_MAX:ZOOM_NIVEIS[i])};
-$('#rzoompct').onclick=()=>definirZoom(1); /* percentual volta a largura */
-/* toque duplo na pagina alterna 100% <-> 200% centrado no toque */
+$('#rzoompct').onclick=()=>definirZoom(ZOOM_PADRAO); /* percentual volta ao zoom inicial de 75% */
+/* toque duplo na página alterna 75% <-> 150% centrado no toque */
 let ultimoToque=0,ultimoToqueX=0,ultimoToqueY=0,toqueInicio=null,ignorarDblAte=0;
 const paginaEl=$('#reader .page');
-paginaEl.addEventListener('dblclick',e=>{if(Date.now()<ignorarDblAte)return;definirZoom(Math.abs(pdfZoom-1)>.001?1:2,e.clientX,e.clientY)});
+paginaEl.addEventListener('dblclick',e=>{if(Date.now()<ignorarDblAte)return;definirZoom(Math.abs(pdfZoom-ZOOM_PADRAO)>.001?ZOOM_PADRAO:1.5,e.clientX,e.clientY)});
 paginaEl.addEventListener('touchstart',e=>{if(e.touches.length===1)toqueInicio={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
 paginaEl.addEventListener('touchend',e=>{if(!toqueInicio||e.changedTouches.length!==1)return;
  const t=e.changedTouches[0],agora=Date.now();
  const moveu=Math.hypot(t.clientX-toqueInicio.x,t.clientY-toqueInicio.y);
  toqueInicio=null;if(moveu>12)return; /* foi rolagem, nao toque */
  if(agora-ultimoToque<350&&Math.hypot(t.clientX-ultimoToqueX,t.clientY-ultimoToqueY)<40){
-  ultimoToque=0;ignorarDblAte=agora+600;e.preventDefault();definirZoom(Math.abs(pdfZoom-1)>.001?1:2,t.clientX,t.clientY);
+  ultimoToque=0;ignorarDblAte=agora+600;e.preventDefault();definirZoom(Math.abs(pdfZoom-ZOOM_PADRAO)>.001?ZOOM_PADRAO:1.5,t.clientX,t.clientY);
  }else{ultimoToque=agora;ultimoToqueX=t.clientX;ultimoToqueY=t.clientY}},{passive:false});
 /* girar/redimensionar mantem zoom e posicao */
 let resizeTimer=null;
 window.addEventListener('resize',()=>{if(!pdfDoc||!$('#reader').classList.contains('open'))return;
  clearTimeout(resizeTimer);const a=capturarAncora();
- resizeTimer=setTimeout(()=>renderPage(a),250)});
+ resizeTimer=setTimeout(()=>{geracaoLeitor++;renderizadas.clear();renderizando.clear();
+  paginasEl.forEach(el=>{const c=el.querySelector('canvas');if(c){c.width=0;c.height=0}});
+  dimensionarPaginas();restaurarAncora(a);observarPaginas();renderizarPerto()},250)});
 atualizarZoomUI();
-$('#rclose').onclick=async()=>{$('#reader').classList.remove('open');pdfDoc=null;const eraCiclo=readerCiclo;readerCiclo=null;await pararTimerPdf();if(eraCiclo||tab==='dados'||tab==='hoje')render()};
+$('#rclose').onclick=async()=>{$('#reader').classList.remove('open');geracaoLeitor++;pdfDoc=null;pdfTotal=0;
+ if(observadorPaginas)observadorPaginas.disconnect();$('#rpages').innerHTML='';paginasEl=[];
+ const eraCiclo=readerCiclo;readerCiclo=null;await pararTimerPdf();if(eraCiclo||tab==='dados'||tab==='hoje')render()};
 boot();
 </script>
 <script>
