@@ -42,6 +42,7 @@ nav button.on{color:var(--orange);font-weight:800}
 .pdf-anot-row{display:flex;gap:8px;align-items:stretch;margin:7px 0}.pdf-anot-row .pdf{flex:1;width:auto;margin:0;min-width:0}
 .btn-anot{background:var(--orange);color:#fff;font-weight:800;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px}
 .btn-anot .selo-pag{background:#fff;color:#b34a00;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800}
+.anot-box{background:#0d2244;border:1px solid var(--orange);border-radius:14px;padding:12px;margin:10px 0}.anot-box textarea{min-height:110px;margin:6px 0}.anot-box .anot-status{font-size:12px;color:var(--muted)}.anot-pdf-box{margin:0 0 10px}#reader-anot{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;background:#10264a;border:1px solid var(--orange);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}#reader-anot.open{display:block}#reader-anot textarea{min-height:130px}#reader{position:fixed}
 .btn-anot-geral{width:100%;background:var(--orange);color:#fff;font-weight:800;padding:14px;margin:10px 0;font-size:16px}
 .selo-anot{display:inline-block;background:#4a2a08;color:#ffb26b;border:1px solid var(--orange);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:middle}
 #ranot{background:var(--orange);color:#fff;font-weight:800}
@@ -103,8 +104,8 @@ canvas{max-width:100%;background:#fff;border-radius:6px}
 </nav>
 <div id="timerbar"><div class="grow"><div id="timerbar-titulo" style="font-weight:800"></div><div class="muted" id="timerbar-sub"></div></div><div class="tempo" id="timerbar-tempo">00:00</div><button class="primary" onclick="pararTimerExterno()">Parar</button><button onclick="descartarTimerExterno()" title="Descartar sem salvar">✕</button></div>
 <div class="sheet" id="sheet"><div id="sheetbody"></div></div>
-<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="ranot" style="display:none" onclick="abrirAnotacoes(readerTopic)" title="Anotações deste tópico">📝 Anotações</button><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar à largura da tela (100%)">100%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
-<div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div></div>
+<div id="reader"><div class="top"><button id="rclose">✕</button><div class="grow muted" id="rtitle"></div><button id="ranot" style="display:none" onclick="toggleAnotReader()" title="Anotação em texto deste PDF">📝 Anotação</button><span class="chip estudando" id="rtimer" title="Tempo de leitura deste PDF">⏱ 00:00</span><button id="rzoomout" title="Diminuir zoom" aria-label="Diminuir zoom">−</button><button id="rzoompct" title="Voltar à largura da tela (100%)">100%</button><button id="rzoomin" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><button id="rprev">‹</button><span id="rpinfo"></span><button id="rnext">›</button></div>
+<div class="page"><div id="rmsg" class="muted"></div><canvas id="rcanvas"></canvas></div><div id="reader-anot"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -132,37 +133,47 @@ function caveiraLink(t){const sid=CAVEIRA[t.disciplina];let sub='';for(const[id,
  return{url:`https://app.caveira.com/questions?career_id=80&subject_ids=${disc}&subtopic_ids=${sub}`,sub}}
 function natural(a,b){const n=s=>{const m=String(s).match(/aula[ _-]*(\d+)/i)||String(s).match(/^(\d+)/);return m?+m[1]:1e9};return n(a.nome||a.caminho)-n(b.nome||b.caminho)||String(a.nome).localeCompare(String(b.nome),'pt',{numeric:true})}
 function fmtNome(p){return decodeURIComponent((p.nome||p.caminho.split('/').pop()).replace(/\.pdf$/i,'').replace(/_/g,' '))}
-/* Anotações (caderno por tópico em config.anotacoes, app em /anotacoes/) */
-const ANOT_URL='https://maycondouglasgois.github.io/estudos-pppe/anotacoes/?topico=';
-let readerTopic=null;
-function abrirAnotacoes(id){if(id)window.open(ANOT_URL+id,'_blank','noopener')}
-function anotPaginas(tid,caminho){try{const a=JSON.parse(D.config.anotacoes||'null');const c=a&&a.cadernos&&a.cadernos[tid];
- if(!c||!Array.isArray(c.paginas))return 0;
- return c.paginas.filter(pg=>((pg.tracos&&pg.tracos.length)||(pg.fotos&&pg.fotos.length)||pg.pdf)&&(!caminho||(pg.pdf&&pg.pdf.caminho===caminho))).length}catch(e){return 0}}
-function seloAnot(tid){const n=anotPaginas(tid);return n?` <span class="selo-anot">📝 ${n} pág.</span>`:''}
-/* PDF aberto agora (config.pdf_aberto): o app Anotações lê e salta pro caderno deste PDF */
-let pdfAbertoAtual=null,pdfAbertoTimer=null;
-async function gravarPdfAberto(){if(!pdfAbertoAtual||!sb)return;
- const valor=JSON.stringify(pdfAbertoAtual);D.config.pdf_aberto=valor;
- try{const{error}=await sb.from('config').upsert({chave:'pdf_aberto',valor});
-  if(error)console.warn('pdf_aberto',error.message)}catch(e){console.warn('pdf_aberto',e)}}
-function pararHeartbeatPdfAberto(){if(pdfAbertoTimer){clearInterval(pdfAbertoTimer);pdfAbertoTimer=null}}
-async function registrarPdfAberto(caminho,titulo,topicId,pagina){pararHeartbeatPdfAberto();
- const t=topicId?D.top.find(x=>x.id===topicId):null;
- if(!t){await fecharPdfAberto();return}
+/* Anotações em TEXTO (config.anotacoes_texto): por tópico e por PDF, sem app de desenhar */
+let readerTopic=null, readerCaminho=null, readerTitulo='';
+function getAnotTexto(){try{const a=JSON.parse(D.config.anotacoes_texto||'null');
+ if(a&&typeof a==='object'&&a.topicos&&typeof a.topicos==='object')return a}catch(e){}
+ return{topicos:{}}}
+function anotEntry(tid){const a=getAnotTexto();return a.topicos[String(tid)]||{texto:'',pdfs:{}}}
+function anotTextoTopico(tid){return anotEntry(tid).texto||''}
+function anotTextoPdf(tid,caminho){const e=anotEntry(tid);return (e.pdfs&&caminho&&e.pdfs[caminho]&&e.pdfs[caminho].texto)||''}
+function temAnotTexto(tid,caminho){return !!(caminho?anotTextoPdf(tid,caminho).trim():anotTextoTopico(tid).trim()||Object.values(anotEntry(tid).pdfs||{}).some(x=>x&&String(x.texto||'').trim()))}
+function seloAnot(tid){return temAnotTexto(tid)?' <span class="selo-anot">📝 anotação</span>':''}
+let anotSaveTimer=null,anotSavePendente=null;
+async function salvarAnotTexto(){if(!anotSavePendente)return;const{tid,caminho,texto,statusEl}=anotSavePendente;anotSavePendente=null;
+ const a=getAnotTexto();const k=String(tid);
+ if(!a.topicos[k])a.topicos[k]={texto:'',pdfs:{}};
+ if(!a.topicos[k].pdfs)a.topicos[k].pdfs={};
  const agora=new Date().toISOString();
- pdfAbertoAtual={disciplina:t.disciplina,numero:t.numero,item:t.item,caminho,nome:titulo||fmtNome({caminho}),
-  pagina:Math.max(1,pagina||1),abertoEm:agora,atualizadoEm:agora,fechadoEm:null};
- await gravarPdfAberto();
- pdfAbertoTimer=setInterval(()=>{if(!pdfAbertoAtual||pdfAbertoAtual.fechadoEm)return;
-  pdfAbertoAtual.pagina=pdfPage;pdfAbertoAtual.atualizadoEm=new Date().toISOString();gravarPdfAberto()},5*60*1000)}
-async function atualizarPaginaPdfAberto(){if(!pdfAbertoAtual||pdfAbertoAtual.fechadoEm)return;
- pdfAbertoAtual.pagina=pdfPage;pdfAbertoAtual.atualizadoEm=new Date().toISOString();await gravarPdfAberto()}
-async function fecharPdfAberto(){pararHeartbeatPdfAberto();
- if(!pdfAbertoAtual||pdfAbertoAtual.fechadoEm){pdfAbertoAtual=null;return}
- const agora=new Date().toISOString();
- pdfAbertoAtual.atualizadoEm=agora;pdfAbertoAtual.fechadoEm=agora;
- await gravarPdfAberto();pdfAbertoAtual=null}
+ if(caminho)a.topicos[k].pdfs[caminho]={texto,atualizadoEm:agora};
+ else{a.topicos[k].texto=texto;a.topicos[k].atualizadoEm=agora}
+ const valor=JSON.stringify(a);
+ if(statusEl)statusEl.textContent='Salvando…';
+ const{error}=await sb.from('config').upsert({chave:'anotacoes_texto',valor});
+ if(error){if(statusEl)statusEl.textContent='Erro ao salvar: '+error.message;return}
+ D.config.anotacoes_texto=valor;
+ if(statusEl)statusEl.textContent='Salvo ✓ '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ const ba=$('#ranot');if(ba&&readerTopic)ba.textContent='📝 Anotação'+(temAnotTexto(readerTopic,readerCaminho)?' ✓':'')}
+function agendarSalvarAnot(tid,caminho,el){const box=el.closest('.anot-box,#reader-anot');
+ anotSavePendente={tid,caminho:caminho||null,texto:el.value,statusEl:box?box.querySelector('.anot-status'):null};
+ if(anotSavePendente.statusEl)anotSavePendente.statusEl.textContent='Digitando… salva sozinho';
+ clearTimeout(anotSaveTimer);anotSaveTimer=setTimeout(salvarAnotTexto,800)}
+function anotBoxHTML(tid,caminho,titulo){const texto=caminho?anotTextoPdf(tid,caminho):anotTextoTopico(tid);
+ return`<div class="anot-box"><b>📝 ${esc(titulo)}</b><textarea placeholder="Escreva sua anotação aqui…" oninput="agendarSalvarAnot(${tid},${caminho?`'${esc(caminho).replace(/'/g,"\\'")}'`:'null'},this)" onblur="clearTimeout(anotSaveTimer);salvarAnotTexto()">${esc(texto)}</textarea><div class="anot-status">${texto.trim()?'Salvo ✓':'Salva sozinho enquanto você escreve'}</div></div>`}
+function toggleAnotPdf(btn,tid,caminho){const row=btn.closest('.pdf-anot-row');let box=row.nextElementSibling;
+ if(box&&box.classList.contains('anot-pdf-box')){box.remove();return}
+ document.querySelectorAll('.anot-pdf-box').forEach(x=>x.remove());
+ box=document.createElement('div');box.className='anot-pdf-box';
+ box.innerHTML=anotBoxHTML(tid,caminho,'Anotação deste PDF');
+ row.after(box);const ta=box.querySelector('textarea');if(ta)ta.focus()}
+function toggleAnotReader(){const panel=$('#reader-anot');if(!panel||!readerTopic)return;
+ if(panel.classList.contains('open')){panel.classList.remove('open');panel.innerHTML='';return}
+ panel.innerHTML=anotBoxHTML(readerTopic,readerCaminho,'Anotação — '+(readerTitulo||'este PDF'))+'<button onclick="toggleAnotReader()">Fechar</button>';
+ panel.classList.add('open');const ta=panel.querySelector('textarea');if(ta)ta.focus()}
 
 async function boot(){
  const key=localStorage.getItem('sb_publishable')||SUPABASE_PUBLISHABLE_KEY;
@@ -179,8 +190,7 @@ ${msg?`<p class="err">${esc(msg)}</p>`:''}<input id="ck" placeholder="sb_publish
 function saveKey(){const v=$('#ck').value.trim();if(!v.startsWith('sb_publishable_'))return configScreen('Essa não parece a chave publishable (começa com sb_publishable_).');localStorage.setItem('sb_publishable',v);boot()}
 function mostrarDeslogar(v){const b=$('#btn-deslogar');if(b)b.style.display=v?'block':'none'}
 async function deslogar(){if(!confirm('Deslogar deste aparelho? Seu progresso fica salvo na sua conta — é só entrar de novo.'))return;
- await fecharPdfAberto();
- try{await sb.auth.signOut()}catch(e){}
+  try{await sb.auth.signOut()}catch(e){}
  localStorage.removeItem('curso_senha');
  $('#reader').classList.remove('open');closeSheet();pdfDoc=null;$('#timerbar').classList.remove('open');unlinked=null;tab='hoje';estudosSecao=null;
  D={disc:[],top:[],links:[],leitura:[],sessoes:[],config:{}};
@@ -402,9 +412,9 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
  <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
  <button onclick="setStatus(${t.id},'pendente')">Pendente</button></div>
- <button class="btn-anot-geral" onclick="abrirAnotacoes(${t.id})">📝 Caderno de anotações do tópico${anotPaginas(t.id)?' · '+anotPaginas(t.id)+' pág.':''} ↗</button>
+ ${anotBoxHTML(t.id,null,'Anotação do tópico')}
  <b>Material no Supabase (${pdfs.length})</b><p class="muted">Em ordem crescente das aulas. Abrir um PDF marca o tópico como “Estudando”.</p>
- ${pdfs.length?pdfs.map(p=>{const n=anotPaginas(t.id,p.caminho);return`<div class="pdf-anot-row"><button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button><button class="btn-anot" onclick="abrirAnotacoes(${t.id})" title="Anotações deste PDF">📝 Anotações${n?`<span class="selo-pag">${n} pág.</span>`:''}</button></div>`}).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
+ ${pdfs.length?pdfs.map(p=>`<div class="pdf-anot-row"><button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button><button class="btn-anot" onclick="toggleAnotPdf(this,${t.id},'${esc(p.caminho).replace(/'/g,"\\'")}')" title="Anotação em texto deste PDF">📝 Anotação${temAnotTexto(t.id,p.caminho)?'<span class="selo-pag">✓</span>':''}</button></div>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
  $('#sheet').classList.add('open')}
 
 /* Caderno de Erros — config.caderno_erros (JSON) */
@@ -911,8 +921,9 @@ function restaurarAncora(a){const box=$('#reader .page');if(!box)return;
 function definirZoom(z,clientX,clientY){const novo=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(z*100)/100));
  if(Math.abs(novo-pdfZoom)<.001){atualizarZoomUI();return}
  const ancora=capturarAncora(clientX,clientY);pdfZoom=novo;atualizarZoomUI();renderPage(ancora)}
-async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;readerTopic=topicId||null;
- const ba=$('#ranot');if(ba){ba.style.display=readerTopic?'':'none';const n=readerTopic?anotPaginas(readerTopic,caminho):0;ba.textContent='📝 Anotações'+(n?' · '+n+' pág.':'')}iniciarTimerPdf(caminho,titulo,topicId,ciclo);registrarPdfAberto(caminho,titulo,topicId,page);
+async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;readerTopic=topicId||null;readerCaminho=caminho;readerTitulo=titulo||'';
+ const rp=$('#reader-anot');if(rp){rp.classList.remove('open');rp.innerHTML=''}
+ const ba=$('#ranot');if(ba){ba.style.display=readerTopic?'':'none';ba.textContent='📝 Anotação'+(readerTopic&&temAnotTexto(readerTopic,caminho)?' ✓':'')}iniciarTimerPdf(caminho,titulo,topicId,ciclo);
  if(topicId){const t=D.top.find(x=>x.id===topicId);if(t&&t.status==='pendente')setStatus(topicId,'estudando')}
  pdfZoom=1;atualizarZoomUI();$('#reader').classList.add('open');$('#rtitle').textContent=titulo;$('#rmsg').textContent='Baixando do Supabase…';const cv0=$('#rcanvas');cv0.width=0;cv0.style.width='';cv0.style.height='';
  try{const{data,error}=await sb.storage.from('material').download(caminho);if(error)throw error;
@@ -928,8 +939,8 @@ async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=cic
    try{pdfDoc=await pdfjsLib.getDocument({data:buf.slice(0),password:pw.trim()}).promise;
     await vincularSenhaPdf(pw.trim());erroSenha=null}
    catch(e){if(e.name!=='PasswordException')throw e;erroSenha=e;alert('Essa senha não abriu o PDF. Confere e tenta de novo.')}}
-  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);atualizarPaginaPdfAberto();$('#rmsg').textContent='';renderPage(null);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
- }catch(e){pararTimerPdf();fecharPdfAberto();$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
+  pdfTotal=pdfDoc.numPages;pdfPage=Math.min(Math.max(1,page),pdfTotal);$('#rmsg').textContent='';renderPage(null);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false);
+ }catch(e){pararTimerPdf();$('#rmsg').innerHTML='<span class="err">Não consegui abrir: '+esc(e.message||e)+'</span>'}}
 async function renderPage(ancora){if(!pdfDoc)return;
  if(rendering){renderPendente=true;ancoraPendente=ancora;return}
  rendering=true;
@@ -948,8 +959,8 @@ async function renderPage(ancora){if(!pdfDoc)return;
  }finally{rendering=false;
   if(renderPendente){renderPendente=false;const a=ancoraPendente;ancoraPendente=null;renderPage(a)}}}
 /* trocar de pagina mantem zoom e posicao (proporcional) */
-$('#rprev').onclick=()=>{if(pdfPage>1){const a=capturarAncora();pdfPage--;renderPage(a);atualizarPaginaPdfAberto();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
-$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){const a=capturarAncora();pdfPage++;renderPage(a);atualizarPaginaPdfAberto();if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
+$('#rprev').onclick=()=>{if(pdfPage>1){const a=capturarAncora();pdfPage--;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
+$('#rnext').onclick=()=>{if(pdfPage<pdfTotal){const a=capturarAncora();pdfPage++;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
 $('#rzoomout').onclick=()=>definirZoom(pdfZoom-ZOOM_PASSO);
 $('#rzoomin').onclick=()=>definirZoom(pdfZoom+ZOOM_PASSO);
 $('#rzoompct').onclick=()=>definirZoom(1); /* percentual volta a largura */
@@ -971,7 +982,7 @@ window.addEventListener('resize',()=>{if(!pdfDoc||!$('#reader').classList.contai
  clearTimeout(resizeTimer);const a=capturarAncora();
  resizeTimer=setTimeout(()=>renderPage(a),250)});
 atualizarZoomUI();
-$('#rclose').onclick=async()=>{$('#reader').classList.remove('open');pdfDoc=null;await fecharPdfAberto();const eraCiclo=readerCiclo;readerCiclo=null;await pararTimerPdf();if(eraCiclo||tab==='dados'||tab==='hoje')render()};
+$('#rclose').onclick=async()=>{$('#reader').classList.remove('open');pdfDoc=null;const eraCiclo=readerCiclo;readerCiclo=null;await pararTimerPdf();if(eraCiclo||tab==='dados'||tab==='hoje')render()};
 boot();
 </script>
 <script>
