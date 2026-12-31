@@ -42,7 +42,7 @@ nav button.on{color:var(--orange);font-weight:800}
 .pdf-anot-row{display:flex;gap:8px;align-items:stretch;margin:7px 0}.pdf-anot-row .pdf{flex:1;width:auto;margin:0;min-width:0}
 .btn-anot{background:var(--orange);color:#fff;font-weight:800;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 12px}
 .btn-anot .selo-pag{background:#fff;color:#b34a00;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800}
-.anot-box{background:#0d2244;border:1px solid var(--orange);border-radius:14px;padding:12px;margin:10px 0}.anot-box textarea{min-height:110px;margin:6px 0}.anot-box .anot-status{font-size:12px;color:var(--muted)}.anot-pdf-box{margin:0 0 10px}#reader-anot{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;background:#10264a;border:1px solid var(--orange);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}#reader-anot.open{display:block}#reader-anot textarea{min-height:130px}#reader{position:fixed}
+.anot-box{background:#0d2244;border:1px solid var(--orange);border-radius:14px;padding:12px;margin:10px 0}.anot-box textarea{min-height:110px;margin:6px 0}.anot-view{white-space:pre-wrap;line-height:1.55;background:#10264a;border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0;min-height:48px}.anot-box .anot-status{font-size:12px;color:var(--muted)}.anot-pdf-box{margin:0 0 10px}#reader-anot{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;background:#10264a;border:1px solid var(--orange);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none}#reader-anot.open{display:block}#reader-anot textarea{min-height:130px}#reader{position:fixed}
 .btn-anot-geral{width:100%;background:var(--orange);color:#fff;font-weight:800;padding:14px;margin:10px 0;font-size:16px}
 .selo-anot{display:inline-block;background:#4a2a08;color:#ffb26b;border:1px solid var(--orange);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:middle}
 #ranot{background:var(--orange);color:#fff;font-weight:800}
@@ -168,13 +168,17 @@ function toggleAnotPdf(btn,tid,caminho){const row=btn.closest('.pdf-anot-row');l
  if(box&&box.classList.contains('anot-pdf-box')){box.remove();return}
  document.querySelectorAll('.anot-pdf-box').forEach(x=>x.remove());
  box=document.createElement('div');box.className='anot-pdf-box';
- box.innerHTML=anotBoxHTML(tid,caminho,'Anotação deste PDF');
- row.after(box);const ta=box.querySelector('textarea');if(ta)ta.focus()}
+ const texto=anotTextoPdf(tid,caminho);
+ box.innerHTML=`<div class="anot-box"><b>📝 Anotação deste PDF</b><div class="anot-view">${texto.trim()?esc(texto):'<span class="muted">Sem anotação ainda. Abra o PDF e crie no leitor.</span>'}</div><div class="anot-status">Somente leitura aqui — criar, editar ou apagar é no leitor do PDF.</div></div>`;
+ row.after(box)}
 function toggleAnotReader(){const panel=$('#reader-anot');if(!panel||!readerTopic)return;
  if(panel.classList.contains('open')){panel.classList.remove('open');panel.innerHTML='';return}
- panel.innerHTML=anotBoxHTML(readerTopic,readerCaminho,'Anotação — '+(readerTitulo||'este PDF'))+'<button onclick="toggleAnotReader()">Fechar</button>';
+ panel.innerHTML=anotBoxHTML(readerTopic,readerCaminho,'Anotação — '+(readerTitulo||'este PDF'))+'<div class="row"><button class="small" onclick="apagarAnotReader()">Apagar anotação</button><span class="grow"></span><button onclick="toggleAnotReader()">Fechar</button></div>';
  panel.classList.add('open');const ta=panel.querySelector('textarea');if(ta)ta.focus()}
 
+function apagarAnotReader(){const panel=$('#reader-anot');const ta=panel?panel.querySelector('textarea'):null;if(!ta||!readerTopic)return;
+ if(!ta.value.trim())return;if(!confirm('Apagar esta anotação?'))return;
+ ta.value='';agendarSalvarAnot(readerTopic,readerCaminho,ta);clearTimeout(anotSaveTimer);salvarAnotTexto()}
 async function boot(){
  const key=localStorage.getItem('sb_publishable')||SUPABASE_PUBLISHABLE_KEY;
  if(!key)return configScreen();
@@ -412,9 +416,8 @@ function openTopic(id){const t=D.top.find(x=>x.id===id);const pdfs=D.links.filte
  <div class="row" style="margin:12px 0"><button class="blue" onclick="setStatus(${t.id},'estudando')">Estudando</button>
  <button class="green" onclick="setStatus(${t.id},'concluido')">Concluir hoje</button>
  <button onclick="setStatus(${t.id},'pendente')">Pendente</button></div>
- ${anotBoxHTML(t.id,null,'Anotação do tópico')}
  <b>Material no Supabase (${pdfs.length})</b><p class="muted">Em ordem crescente das aulas. Abrir um PDF marca o tópico como “Estudando”.</p>
- ${pdfs.length?pdfs.map(p=>`<div class="pdf-anot-row"><button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button><button class="btn-anot" onclick="toggleAnotPdf(this,${t.id},'${esc(p.caminho).replace(/'/g,"\\'")}')" title="Anotação em texto deste PDF">📝 Anotação${temAnotTexto(t.id,p.caminho)?'<span class="selo-pag">✓</span>':''}</button></div>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
+ ${pdfs.length?pdfs.map(p=>`<div class="pdf-anot-row"><button class="card pdf" onclick="openPdf('${esc(p.caminho)}','${esc(fmtNome(p))}',${t.id})"><b>📄</b> ${esc(fmtNome(p))}<br><span class="muted">${esc(p.confianca||'')}</span></button><button class="btn-anot" onclick="toggleAnotPdf(this,${t.id},'${esc(p.caminho).replace(/'/g,"\\'")}')" title="Ver anotação deste PDF (somente leitura)">📝 Ver anotação${temAnotTexto(t.id,p.caminho)?'<span class="selo-pag">✓</span>':''}</button></div>`).join(''):'<p class="muted">Sem PDF ligado a este item ainda.</p>'}`;
  $('#sheet').classList.add('open')}
 
 /* Caderno de Erros — config.caderno_erros (JSON) */
@@ -902,10 +905,10 @@ async function pedirVincularSenhaPdf(){const atual=senhaPdfVinculada();
  if(!pw)return;const ok=await vincularSenhaPdf(pw.trim());render();
  alert(ok?'Senha dos PDFs vinculada ✓ Os PDFs abrem sozinhos, sem pedir de novo.'
   :'Senha salva só neste aparelho (esta conta não tem permissão de escrita na config).')}
-/* leitor (com zoom 100%-300%) */
+/* leitor (com zoom 25%-300%) */
 let pdfDoc=null,pdfPage=1,pdfTotal=0,rendering=false,readerCiclo=null;
 let pdfZoom=1,renderPendente=false,ancoraPendente=null;
-const ZOOM_MIN=1,ZOOM_MAX=3,ZOOM_PASSO=.25;
+const ZOOM_NIVEIS=[.25,.5,.75,.9,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3];const ZOOM_MIN=ZOOM_NIVEIS[0],ZOOM_MAX=ZOOM_NIVEIS[ZOOM_NIVEIS.length-1];
 function atualizarZoomUI(){const pct=Math.round(pdfZoom*100);const el=$('#rzoompct');if(el)el.textContent=pct+'%';
  const menos=$('#rzoomout'),mais=$('#rzoomin');
  if(menos)menos.disabled=pdfZoom<=ZOOM_MIN+.001;
@@ -918,7 +921,7 @@ function restaurarAncora(a){const box=$('#reader .page');if(!box)return;
  if(!a){box.scrollTop=0;box.scrollLeft=0;return}
  box.scrollLeft=Math.max(0,Math.min(box.scrollWidth-box.clientWidth,a.xRatio*box.scrollWidth-a.x));
  box.scrollTop=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,a.yRatio*box.scrollHeight-a.y))}
-function definirZoom(z,clientX,clientY){const novo=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(z*100)/100));
+function definirZoom(z,clientX,clientY){const novo=ZOOM_NIVEIS.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a,ZOOM_NIVEIS[0]);
  if(Math.abs(novo-pdfZoom)<.001){atualizarZoomUI();return}
  const ancora=capturarAncora(clientX,clientY);pdfZoom=novo;atualizarZoomUI();renderPage(ancora)}
 async function openPdf(caminho,titulo,topicId,page=1,ciclo=null){readerCiclo=ciclo;readerTopic=topicId||null;readerCaminho=caminho;readerTitulo=titulo||'';
@@ -961,20 +964,20 @@ async function renderPage(ancora){if(!pdfDoc)return;
 /* trocar de pagina mantem zoom e posicao (proporcional) */
 $('#rprev').onclick=()=>{if(pdfPage>1){const a=capturarAncora();pdfPage--;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,false)}};
 $('#rnext').onclick=()=>{if(pdfPage<pdfTotal){const a=capturarAncora();pdfPage++;renderPage(a);if(readerCiclo)registrarPaginaLeitura(readerCiclo,pdfPage,pdfTotal,true)}};
-$('#rzoomout').onclick=()=>definirZoom(pdfZoom-ZOOM_PASSO);
-$('#rzoomin').onclick=()=>definirZoom(pdfZoom+ZOOM_PASSO);
+$('#rzoomout').onclick=()=>{const i=ZOOM_NIVEIS.findIndex(z=>z>=pdfZoom-.001);definirZoom(ZOOM_NIVEIS[Math.max(0,(i<0?ZOOM_NIVEIS.length-1:i)-1)])};
+$('#rzoomin').onclick=()=>{const i=ZOOM_NIVEIS.findIndex(z=>z>pdfZoom+.001);definirZoom(i<0?ZOOM_MAX:ZOOM_NIVEIS[i])};
 $('#rzoompct').onclick=()=>definirZoom(1); /* percentual volta a largura */
 /* toque duplo na pagina alterna 100% <-> 200% centrado no toque */
 let ultimoToque=0,ultimoToqueX=0,ultimoToqueY=0,toqueInicio=null,ignorarDblAte=0;
 const paginaEl=$('#reader .page');
-paginaEl.addEventListener('dblclick',e=>{if(Date.now()<ignorarDblAte)return;definirZoom(pdfZoom>1.001?1:2,e.clientX,e.clientY)});
+paginaEl.addEventListener('dblclick',e=>{if(Date.now()<ignorarDblAte)return;definirZoom(Math.abs(pdfZoom-1)>.001?1:2,e.clientX,e.clientY)});
 paginaEl.addEventListener('touchstart',e=>{if(e.touches.length===1)toqueInicio={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
 paginaEl.addEventListener('touchend',e=>{if(!toqueInicio||e.changedTouches.length!==1)return;
  const t=e.changedTouches[0],agora=Date.now();
  const moveu=Math.hypot(t.clientX-toqueInicio.x,t.clientY-toqueInicio.y);
  toqueInicio=null;if(moveu>12)return; /* foi rolagem, nao toque */
  if(agora-ultimoToque<350&&Math.hypot(t.clientX-ultimoToqueX,t.clientY-ultimoToqueY)<40){
-  ultimoToque=0;ignorarDblAte=agora+600;e.preventDefault();definirZoom(pdfZoom>1.001?1:2,t.clientX,t.clientY);
+  ultimoToque=0;ignorarDblAte=agora+600;e.preventDefault();definirZoom(Math.abs(pdfZoom-1)>.001?1:2,t.clientX,t.clientY);
  }else{ultimoToque=agora;ultimoToqueX=t.clientX;ultimoToqueY=t.clientY}},{passive:false});
 /* girar/redimensionar mantem zoom e posicao */
 let resizeTimer=null;
